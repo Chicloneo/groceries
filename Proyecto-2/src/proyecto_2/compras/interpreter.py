@@ -6,7 +6,8 @@ from functools import lru_cache
 from typing import Sequence
 
 from ..clasificador.classifier import ProductClassifier
-from ..groq import _call_with_retries, _structured_chat
+from ..ai_client import structured_chat
+from ..groq import _call_with_retries
 from .contracts import Producto, ShoppingRequest, _ShoppingRequestPayload, LLMError
 
 
@@ -39,7 +40,7 @@ No inventes nombres oficiales, formatos, precios, disponibilidad ni totales.
 
 @lru_cache(maxsize=1)
 def _load_classifier() -> ProductClassifier:
-    """Carga una vez el clasificador ya entrenado guardado en models/."""
+    """Carga una vez el clasificador guardado en models/."""
     return ProductClassifier.load()
 
 
@@ -90,19 +91,13 @@ def _cached_parse(text: str) -> _ShoppingRequestPayload:
     """Evita repetir una extracción idéntica durante la misma ejecución."""
     try:
         raw = _call_with_retries(
-            lambda: _structured_chat(text, SYSTEM_PROMPT, _ShoppingRequestPayload)
+            lambda: structured_chat(text, SYSTEM_PROMPT, _ShoppingRequestPayload)
         )
     except LLMError:
         raise
     except Exception as e:
         raise LLMError(f"Falló la llamada a Groq: {e}") from e
     return _clean_payload(raw)
-
-
-def clear_cache() -> None:
-    """Vacía extracción y modelo cargados, por ejemplo, si cambia el modelo."""
-    _cached_parse.cache_clear()
-    _load_classifier.cache_clear()
 
 
 def parse_request(text: str, cp: str | None = None) -> ShoppingRequest:

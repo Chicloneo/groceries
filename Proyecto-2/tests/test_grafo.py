@@ -1,4 +1,7 @@
+import logging
 from decimal import Decimal
+
+import pytest
 
 from proyecto_2.compras.contracts import (
     Producto,
@@ -6,6 +9,7 @@ from proyecto_2.compras.contracts import (
     ShoppingRequest,
     SelectionRequest,
     _ShoppingRequestPayload,
+    LLMError,
 )
 from proyecto_2.compras import graph
 from proyecto_2 import groq
@@ -17,6 +21,7 @@ from proyecto_2.compras.selection import (
 )
 from proyecto_2.compras import selection
 from proyecto_2.clasificador.taxonomia import cargar_mapa_categoria_subcategoria
+from proyecto_2.ai_client import structured_chat
 
 
 def make_request():
@@ -103,6 +108,19 @@ def test_search_response_is_rendered_as_numbered_list():
     assert "2. Arroz integral largo" in respuesta
 
 
+def test_graph_logs_provider_and_product_count(monkeypatch, caplog):
+    monkeypatch.setenv("AI_PROVIDER", "mock")
+    caplog.set_level(logging.INFO)
+
+    graph.responder_usuario({
+        "productos_encontrados": [
+            {"status": "no_matches", "request_product": {"original_text": "leche"}},
+        ],
+    })
+
+    assert "busqueda_fin provider=mock productos=1" in caplog.text
+
+
 def test_frontend_selects_option_by_number():
     opciones = [
         {"product": {"nombre": "Primera"}},
@@ -129,9 +147,11 @@ def test_groq_client_returns_pydantic_payload(monkeypatch):
         "cp": "28012",
         "products": [],
     }
+    captured = {}
 
     class FakeCompletions:
         def create(self, **kwargs):
+            captured.update(kwargs)
             return type("Response", (), {
                 "choices": [
                     type("Choice", (), {
@@ -159,6 +179,27 @@ def test_groq_client_returns_pydantic_payload(monkeypatch):
 
     assert result.cp == "28012"
     assert result.products == []
+    assert captured["timeout"] == 20
+
+
+def test_groq_auth_error_is_not_retried(monkeypatch):
+    calls = 0
+
+    def reject_auth():
+        nonlocal calls
+        calls += 1
+        raise type(
+            "AuthenticationError",
+            (Exception,),
+            {"status_code": 401},
+        )()
+
+    monkeypatch.setenv("LLM_MAX_ATTEMPTS", "3")
+
+    with pytest.raises(LLMError, match="rechazó"):
+        groq._call_with_retries(reject_auth)
+
+    assert calls == 1
 
 
 def test_groq_normalizes_singular_product_payload():
@@ -229,8 +270,7 @@ def test_selection_uses_groq_and_python_sums_catalog_price(monkeypatch):
     assert total.quantize(Decimal("0.01")) == Decimal("6.80")
 
 
-def test_numeric_selection_prompt_marks_position_one(monkeypatch):
-    captured_prompt = ""
+def test_numeric_selection_is_resolved_in_python(monkeypatch):
     opciones = [
         {
             "option_id": "producto-1-opcion-1",
@@ -242,30 +282,48 @@ def test_numeric_selection_prompt_marks_position_one(monkeypatch):
         }
     ]
 
-    def fake_chat(text, prompt, model):
-        nonlocal captured_prompt
-        captured_prompt = text
-        return SelectionRequest(
-            selections=[
-                ProductSelection(
-                    option_id="producto-1-opcion-1",
-                    sale_quantity=1,
-                )
-            ],
-            needs_clarification=False,
-            clarification_question=None,
-        )
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("Las selecciones numéricas no usan el LLM")
 
-    monkeypatch.setattr(selection, "_structured_chat", fake_chat)
-
+    monkeypatch.setattr(selection, "_structured_chat", fail_if_called)
     parsed = interpretar_seleccion(
         "1",
         opciones,
     )
 
     assert parsed.selections[0].sale_quantity == 1
-    assert "opción" in captured_prompt
-    assert "posición 1" in captured_prompt
+
+
+def test_mock_provider_returns_structured_requests(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "mock")
+
+    request = structured_chat(
+        "Leche 28012",
+        "Extrae productos",
+        _ShoppingRequestPayload,
+    )
+
+    assert request.cp == "28012"
+    assert request.products[0].pseudo_name == "Leche"
+
+
+def test_mock_provider_returns_selection(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "mock")
+    prompt = (
+        "Opciones disponibles:\n"
+        '[{"position": 1, "option_id": "producto-1-opcion-1"}]'
+        "\n\nRespuesta del usuario:\n"
+        "opción 1"
+    )
+
+    result = structured_chat(
+        prompt,
+        "Interpreta selección",
+        SelectionRequest,
+    )
+
+    assert result.selections[0].option_id == "producto-1-opcion-1"
+    assert result.selections[0].sale_quantity == 1
 
 
 def test_basket_accumulates_two_selections():

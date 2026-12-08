@@ -1,5 +1,3 @@
-"""Conexión estructurada a Groq y reintentos comunes."""
-
 from __future__ import annotations
 
 import logging
@@ -33,13 +31,14 @@ def _structured_chat(
         base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
     )
     response = client.chat.completions.create(
-        model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": text},
         ],
         temperature=0,
         response_format={"type": "json_object"},
+        timeout=20,
     )
     content = response.choices[0].message.content
     if not content:
@@ -117,6 +116,13 @@ def _status(exc: Exception) -> int | None:
     return status
 
 
+def _is_timeout(exc: Exception) -> bool:
+    return isinstance(exc, TimeoutError) or exc.__class__.__name__ in {
+        "APITimeoutError",
+        "Timeout",
+    }
+
+
 def _call_with_retries(fn: Callable[[], ResponseT]) -> ResponseT:
     attempts = max(1, int(os.getenv("LLM_MAX_ATTEMPTS", "3")))
     last: Exception | None = None
@@ -133,9 +139,12 @@ def _call_with_retries(fn: Callable[[], ResponseT]) -> ResponseT:
                 exc,
             )
         except Exception as exc:
-            if _status(exc) in {429, 500, 502, 503, 504} or isinstance(
-                exc, TimeoutError
-            ):
+            status = _status(exc)
+            if status in {401, 403}:
+                raise LLMError("Groq rechazó la clave o los permisos.") from exc
+            if status == 400:
+                raise LLMError("Groq rechazó la petición enviada.") from exc
+            if status in {429, 500, 502, 503, 504} or _is_timeout(exc):
                 last = exc
                 log.warning(
                     "Error temporal de Groq (intento %d/%d): %s",

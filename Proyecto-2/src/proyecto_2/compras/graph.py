@@ -1,4 +1,6 @@
 from typing import Any, TypedDict
+import logging
+import os
 
 from langgraph.graph import StateGraph, START, END
 
@@ -7,7 +9,15 @@ from .contracts import ShoppingRequest
 from .interpreter import parse_request
 
 
+log = logging.getLogger(__name__)
+
+
 class Estado(TypedDict, total=False):
+
+    # Memoria compartida del grafo: guarda la entrada, las selecciones previas
+    # y los resultados parciales mientras ejecuta entender, buscar y responder.
+    # Se crea al invocar app desde el frontend o el resto de entradas del proyecto.
+
     peticion_usuario: str
     codigo_postal: str | None
     categoria_seleccionada: str | None
@@ -18,12 +28,11 @@ class Estado(TypedDict, total=False):
 
 
 def entender_peticion(estado: Estado) -> dict:
-    peticion = parse_request(
-        estado["peticion_usuario"],
-        cp=estado.get("codigo_postal"),
-    )
+
+    peticion = parse_request(estado["peticion_usuario"], cp=estado.get("codigo_postal"))
     categoria = estado.get("categoria_seleccionada")
     subcategoria = estado.get("subcategoria_seleccionada")
+
     if categoria or subcategoria:
         productos = []
         for producto in peticion.products:
@@ -32,6 +41,7 @@ def entender_peticion(estado: Estado) -> dict:
             values["subcategoria"] = subcategoria
             productos.append(type(producto).model_validate(values))
         peticion = peticion.model_copy(update={"products": productos})
+
     return {
         "peticion_estructurada": peticion,
         "codigo_postal": peticion.cp,
@@ -53,21 +63,20 @@ def generar_respuesta(productos: list[dict[str, Any]]) -> str:
     if not productos:
         return "No encontré productos concretos en tu petición."
 
-    lines: list[str] = []
+    lines = []
     for resultado in productos:
         pedido = resultado["request_product"]
         lines.append(f"Producto pedido: {pedido['original_text']}")
 
-        if resultado["status"] == "needs_postal_code":
+        status = resultado["status"]
+        if status in {"needs_postal_code", "needs_clarification"}:
             lines.append(resultado["clarification_question"])
-        elif resultado["status"] == "needs_clarification":
-            lines.append(resultado["clarification_question"])
-        elif resultado["status"] == "no_matches":
+        elif status == "no_matches":
             lines.append("No encontré coincidencias en el catálogo.")
         else:
             if resultado.get("notice"):
                 lines.append(resultado["notice"])
-            lines.append("Opciones:")
+            lines.append("Elige una de estas opciones. Indica el número:")
             for position, opcion in enumerate(resultado["options"], start=1):
                 producto = opcion["product"]
                 lines.append(
@@ -79,6 +88,11 @@ def generar_respuesta(productos: list[dict[str, Any]]) -> str:
 
 def responder_usuario(estado: Estado) -> dict:
     respuesta = generar_respuesta(estado["productos_encontrados"])
+    log.info(
+        "busqueda_fin provider=%s productos=%d",
+        os.getenv("AI_PROVIDER", "groq"),
+        len(estado["productos_encontrados"]),
+    )
     return {"respuesta_final": respuesta}
 
 # Construcción del grafo

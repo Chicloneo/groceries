@@ -1,13 +1,12 @@
-from typing import Any, TypedDict
 import logging
 import os
+from typing import Any, TypedDict
 
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
 
 from .catalog_search import search
 from .contracts import ShoppingRequest
 from .interpreter import parse_request
-
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +37,8 @@ def entender_peticion(estado: Estado) -> dict:
             values = producto.model_dump()
             values["categoria"] = categoria
             values["subcategoria"] = subcategoria
-            productos.append(type(producto).model_validate(values))
+            producto_actualizado = type(producto).model_validate(values)
+            productos.append(producto_actualizado)
         peticion = peticion.model_copy(update={"products": productos})
 
     return {

@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pandas as pd
 
-
 PROJECT_DIR = Path(__file__).resolve().parents[3]
 CATALOG_PATH = (
     PROJECT_DIR.parent / "Data" / "Clean" / "preprocesado_1_madrid_centro.csv"

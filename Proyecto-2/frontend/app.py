@@ -9,7 +9,6 @@ from proyecto_2.compras.selection import (
     sumar_cesta,
 )
 
-
 st.set_page_config(
     page_title="Asistente de compra",
     page_icon="🛒",

@@ -5,11 +5,10 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Sequence
 
-from ..clasificador.classifier import ProductClassifier
 from ..ai_client import structured_chat
+from ..clasificador.classifier import ProductClassifier
 from ..groq import _call_with_retries
-from .contracts import Producto, ShoppingRequest, _ShoppingRequestPayload, LLMError
-
+from .contracts import LLMError, Producto, ShoppingRequest, _ShoppingRequestPayload
 
 SYSTEM_PROMPT = """\
 Devuelve exactamente este JSON para una sola frase de compra:

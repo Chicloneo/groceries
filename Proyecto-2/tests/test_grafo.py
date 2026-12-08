@@ -1,27 +1,27 @@
+import json
 import logging
 from decimal import Decimal
 
 import pytest
 
+from proyecto_2 import groq
+from proyecto_2.ai_client import structured_chat
+from proyecto_2.clasificador.taxonomia import cargar_mapa_categoria_subcategoria
+from proyecto_2.compras import graph, selection
 from proyecto_2.compras.contracts import (
+    LLMError,
     Producto,
     ProductSelection,
-    ShoppingRequest,
     SelectionRequest,
+    ShoppingRequest,
     _ShoppingRequestPayload,
-    LLMError,
 )
-from proyecto_2.compras import graph
-from proyecto_2 import groq
 from proyecto_2.compras.graph import generar_respuesta
-from proyecto_2.compras.selection import buscar_opcion_por_numero
 from proyecto_2.compras.selection import (
+    buscar_opcion_por_numero,
     interpretar_seleccion,
     sumar_cesta,
 )
-from proyecto_2.compras import selection
-from proyecto_2.clasificador.taxonomia import cargar_mapa_categoria_subcategoria
-from proyecto_2.ai_client import structured_chat
 
 
 def make_request():
@@ -166,7 +166,7 @@ def test_groq_client_returns_pydantic_payload(monkeypatch):
                                     "Message",
                                     (),
                                     {
-                                        "content": __import__("json").dumps(payload),
+                                        "content": json.dumps(payload),
                                     },
                                 )()
                             },

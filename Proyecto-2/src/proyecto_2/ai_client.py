@@ -11,7 +11,6 @@ from pydantic import BaseModel
 
 from .groq import _structured_chat as groq_structured_chat
 
-
 ResponseT = TypeVar("ResponseT", bound=BaseModel)
 
 

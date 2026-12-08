@@ -1,7 +1,7 @@
 import argparse
 
-from .compras.graph import app
 from .clasificador.cli import main as clasificador_main
+from .compras.graph import app
 
 
 def main() -> int:

@@ -5,7 +5,6 @@ from ..ai_client import structured_chat as _structured_chat
 from ..groq import _call_with_retries
 from .contracts import ProductSelection, SelectionRequest
 
-
 SELECTION_PROMPT = """\
 Interpreta qué opciones eligió el usuario y cuántas unidades comerciales quiere.
 Devuelve exclusivamente JSON con este formato:

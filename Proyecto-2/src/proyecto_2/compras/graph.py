@@ -41,7 +41,7 @@ def entender_peticion(estado: Estado) -> dict:
             values["subcategoria"] = subcategoria
             productos.append(type(producto).model_validate(values))
         peticion = peticion.model_copy(update={"products": productos})
-        
+
     return {
         "peticion_estructurada": peticion,
         "codigo_postal": peticion.cp,

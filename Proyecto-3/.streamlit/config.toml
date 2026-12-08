@@ -4,8 +4,17 @@ primaryColor = "#007A3D"
 backgroundColor = "#F6F9F6"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#183329"
+borderColor = "#D3E2D6"
+greenColor = "#007A3D"
+greenBackgroundColor = "#EAF3EC"
+greenTextColor = "#00632F"
+orangeColor = "#F59E0B"
+orangeBackgroundColor = "#FFF3D6"
+orangeTextColor = "#704500"
 font = "sans serif"
 headingFont = "sans serif"
+headingFontSizes = ["40px", "30px", "24px", "20px", "18px", "16px"]
+headingFontWeights = [700, 700, 600, 600, 500, 500]
 baseRadius = "large"
 showWidgetBorder = true
 

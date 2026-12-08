@@ -87,22 +87,115 @@ def reset_conversation() -> None:
     st.session_state.processing_selection = False
 
 
+def add_basket_unit(option_id: str) -> None:
+    """Add one unit to an existing product in the basket."""
+    current_quantity = st.session_state.basket.get(option_id, 0)
+    st.session_state.basket[option_id] = current_quantity + 1
+
+
+def remove_basket_unit(option_id: str) -> None:
+    """Remove one unit, deleting the product when its quantity reaches zero."""
+    current_quantity = st.session_state.basket.get(option_id, 0)
+    if current_quantity <= 1:
+        st.session_state.basket.pop(option_id, None)
+        st.session_state.options_by_id.pop(option_id, None)
+        return
+
+    st.session_state.basket[option_id] = current_quantity - 1
+
+
+def show_basket() -> None:
+    """Render product quantities and the estimated total in the sidebar."""
+    basket = st.session_state.basket
+    st.subheader("Tu cesta", icon=":material/shopping_basket:")
+
+    if not basket:
+        with st.container(border=True):
+            st.markdown(":material/add_shopping_cart: **Tu cesta está vacía**")
+            st.caption("Los productos que elijas aparecerán aquí.")
+
+        st.metric("Total estimado", "0.00 €", border=True)
+        return
+
+    total_quantity = sum(basket.values())
+    product_label = "producto" if total_quantity == 1 else "productos"
+    st.badge(
+        f"{total_quantity} {product_label}",
+        icon=":material/shopping_bag:",
+        color="green",
+    )
+
+    for option_id, quantity in basket.items():
+        option = st.session_state.options_by_id[option_id]
+        product = option["product"]
+        unit_price = product["precio"]
+        subtotal = unit_price * quantity
+
+        with st.container(border=True):
+            st.markdown(f"**{product['nombre']}**")
+            st.caption(f"{product['formato']} · {unit_price:.2f} €/unidad")
+
+            decrease_column, quantity_column, increase_column = st.columns(
+                3,
+                vertical_alignment="center",
+            )
+            decrease_icon = (
+                ":material/delete:" if quantity == 1 else ":material/remove:"
+            )
+            decrease_help = (
+                "Eliminar el producto de la cesta"
+                if quantity == 1
+                else "Quitar una unidad"
+            )
+            decrease_column.button(
+                "",
+                key=f"decrease-{option_id}",
+                icon=decrease_icon,
+                help=decrease_help,
+                width="stretch",
+                on_click=remove_basket_unit,
+                args=(option_id,),
+            )
+            quantity_label = "unidad" if quantity == 1 else "unidades"
+            quantity_column.markdown(
+                f"**{quantity} {quantity_label}**",
+                text_alignment="center",
+            )
+            increase_column.button(
+                "",
+                key=f"increase-{option_id}",
+                icon=":material/add:",
+                help="Añadir una unidad",
+                width="stretch",
+                on_click=add_basket_unit,
+                args=(option_id,),
+            )
+
+            st.caption(f"Subtotal · {subtotal:.2f} €")
+
+    basket_total = sumar_cesta(
+        basket,
+        st.session_state.options_by_id,
+    )
+    st.metric("Total estimado", f"{basket_total:.2f} €", border=True)
+
+
 def show_sidebar() -> None:
     """Render suggested searches and the current basket."""
     with st.sidebar:
         st.image(str(LOGO_PATH), width=220, alt="groceries.ai")
         st.caption("Tu compra, en una conversación")
 
-        st.subheader("Prueba una búsqueda")
-        for index, example in enumerate(EXAMPLES):
-            if st.button(
-                example,
-                key=f"example-{index}",
-                width="stretch",
-                icon=":material/arrow_outward:",
-            ):
-                st.session_state.pending_text = example
-                reset_example_state()
+        with st.expander("Prueba una búsqueda", expanded=False):
+            for index, example in enumerate(EXAMPLES):
+                if st.button(
+                    example,
+                    key=f"example-{index}",
+                    width="stretch",
+                    icon=":material/arrow_outward:",
+                ):
+                    st.session_state.pending_text = example
+                    reset_example_state()
 
         if st.button(
             "Nueva conversación",
@@ -113,28 +206,11 @@ def show_sidebar() -> None:
             reset_conversation()
             st.rerun()
 
-        if st.session_state.basket:
-            st.subheader("Tu cesta")
-            for option_id, quantity in st.session_state.basket.items():
-                option = st.session_state.options_by_id[option_id]
-                product = option["product"]
-                subtotal = product["precio"] * quantity
-
-                st.markdown(
-                    f"**{product['nombre']}**  \n"
-                    f"{quantity} × {product['formato']} · {subtotal:.2f} €"
-                )
-
-            basket_total = sumar_cesta(
-                st.session_state.basket,
-                st.session_state.options_by_id,
-            )
-            st.metric("Total estimado", f"{basket_total:.2f} €")
+        show_basket()
 
 
 def show_header() -> None:
     """Show the brand and explain the shopping assistant."""
-    st.space(1000)
     st.image(str(LOGO_PATH), width=310, alt="groceries.ai")
     st.caption("Tu asistente inteligente para la compra de cada día")
     st.title("¿Qué ponemos en la cesta?")
@@ -375,12 +451,6 @@ def process_user_text(
 initialize_session_state()
 show_sidebar()
 show_header()
-
-if not st.session_state.messages:
-    st.info(
-        "Puedes acotar por categoría o empezar directamente escribiendo lo que necesitas.",
-        icon=":material/lightbulb:",
-    )
 
 show_messages()
 product_text, selected_category, selected_subcategory, search_submitted = (

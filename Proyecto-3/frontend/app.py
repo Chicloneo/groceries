@@ -45,8 +45,9 @@ st.set_page_config(
 
 
 def initialize_session_state() -> None:
-    """Prepare conversation and basket values once per browser session."""
+    """Prepare welcome, conversation, and basket values for this session."""
     default_values = {
+        "started": False,
         "messages": [],
         "pending_text": None,
         "pending_options": [],
@@ -61,6 +62,37 @@ def initialize_session_state() -> None:
 
     for key, default_value in default_values.items():
         st.session_state.setdefault(key, default_value)
+
+
+def start_shopping() -> None:
+    """Mark that the user wants to open the shopping assistant."""
+    st.session_state.started = True
+
+
+def show_welcome_page() -> None:
+    """Show the brand and let the user open the shopping assistant."""
+    with st.container(horizontal_alignment="center"):
+        st.space("large")
+        st.image(
+            str(LOGO_PATH),
+            width=480,
+            alt="Marca de groceries.ai con una cesta naranja y letras verdes y naranjas.",
+        )
+        st.caption("Tu asistente inteligente para la compra de cada día")
+        st.title("¿Qué ponemos en la cesta?", text_alignment="center")
+        st.markdown(
+            "Busca productos del catálogo con tus propias palabras y elige "
+            "las opciones que mejor encajan contigo.",
+            text_alignment="center",
+        )
+        st.button(
+            "Comenzar",
+            key="start_shopping_button",
+            type="primary",
+            icon=":material/arrow_forward:",
+            width="content",
+            on_click=start_shopping,
+        )
 
 
 def reset_example_state() -> None:
@@ -449,6 +481,11 @@ def process_user_text(
 
 
 initialize_session_state()
+
+if not st.session_state.started:
+    show_welcome_page()
+    st.stop()
+
 show_sidebar()
 show_header()
 

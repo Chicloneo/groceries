@@ -93,14 +93,6 @@ def show_welcome_page() -> None:
             on_click=start_shopping,
         )
 
-    with st.bottom:
-        with st.container(horizontal_alignment="left"):
-            st.image(
-                str(BASKET_IMAGE_PATH),
-                width=320,
-                alt="Cesta de mimbre con frutas y verduras frescas.",
-            )
-
 
 def reset_example_state() -> None:
     """Reset the basket and filters before starting a suggested search."""

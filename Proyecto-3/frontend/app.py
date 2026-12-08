@@ -134,6 +134,7 @@ def show_sidebar() -> None:
 
 def show_header() -> None:
     """Show the brand and explain the shopping assistant."""
+    st.space(1000)
     st.image(str(LOGO_PATH), width=310, alt="groceries.ai")
     st.caption("Tu asistente inteligente para la compra de cada día")
     st.title("¿Qué ponemos en la cesta?")

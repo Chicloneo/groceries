@@ -7,5 +7,5 @@
   <path d="M59 69c0-15 9-24 21-24s21 9 21 24" fill="none" stroke="#FFA500" stroke-linecap="round" stroke-width="8"/>
   <path d="M69 62c-7-11-17-12-23-8 3 8 11 13 23 11m20-3c7-11 17-12 23-8-3 8-11 13-23 11" fill="#A8BF12"/>
   <text x="174" y="105" fill="#007A3D" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="800" letter-spacing="-4">groceries</text>
-  <text x="535" y="105" fill="#F59E0B" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="800" letter-spacing="-4">.ai</text>
+  <text x="480" y="105" fill="#F59E0B" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="800" letter-spacing="-4">.ai</text>
 </svg>

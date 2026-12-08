@@ -6,6 +6,7 @@ nombre, formato y precio. Los nuevos productos se guardan sin preprocesar.
 Desde Proyecto-1:
     uv run python src/proyecto_1/browser_madrid_centro.py
 """
+
 from __future__ import annotations
 
 import csv
@@ -83,7 +84,9 @@ def load_cp_list() -> list[str]:
 
 def load_reference() -> dict[tuple[str, str, str, str], list[dict[str, str]]]:
     if not REFERENCE_CSV.is_file():
-        raise FileNotFoundError(f"No existe el CSV original de referencia: {REFERENCE_CSV}")
+        raise FileNotFoundError(
+            f"No existe el CSV original de referencia: {REFERENCE_CSV}"
+        )
     reference_df = pd.read_csv(
         REFERENCE_CSV,
         dtype="string",
@@ -96,7 +99,9 @@ def load_reference() -> dict[tuple[str, str, str, str], list[dict[str, str]]]:
     reference: dict[tuple[str, str, str, str], list[dict[str, str]]] = {}
     for row in reference_df[COLUMNS].to_dict(orient="records"):
         key = product_key(
-            row["categoria"], row["subcategoria"], row["nombre"],
+            row["categoria"],
+            row["subcategoria"],
+            row["nombre"],
             row["formato_y_precio_por_kilo"],
         )
         reference.setdefault(key, []).append(row)
@@ -115,7 +120,9 @@ def load_existing_rows() -> set[tuple[str, str, str, str, str]]:
             )
         for row in reader:
             key = product_key(
-                row["categoria"], row["subcategoria"], row["nombre"],
+                row["categoria"],
+                row["subcategoria"],
+                row["nombre"],
                 row["formato_y_precio_por_kilo"],
             )
             existing.add((row["cp"], *key))
@@ -142,10 +149,12 @@ def load_checkpoint() -> set[str]:
         return set()
     try:
         data = json.loads(CHECKPOINT.read_text(encoding="utf-8"))
-        if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+        if not isinstance(data, list) or not all(
+            isinstance(item, str) for item in data
+        ):
             raise ValueError("El checkpoint debe contener una lista de textos")
         return set(data)
-    except (OSError, ValueError, json.JSONDecodeError):
+    except OSError, ValueError, json.JSONDecodeError:
         logging.exception("No se pudo cargar el checkpoint %s", CHECKPOINT)
         return set()
 
@@ -183,7 +192,9 @@ def enter_postal_code(page, cp: str) -> str:
         state="visible", timeout=TIMEOUT_MS
     )
     page.get_by_role("link", name="Categorías").click(timeout=TIMEOUT_MS)
-    page.wait_for_url("**/categories**", wait_until="domcontentloaded", timeout=TIMEOUT_MS)
+    page.wait_for_url(
+        "**/categories**", wait_until="domcontentloaded", timeout=TIMEOUT_MS
+    )
     page.locator(".category-menu").wait_for(state="visible", timeout=TIMEOUT_MS)
     return "VALIDO"
 
@@ -214,18 +225,27 @@ def restore_category_view(page, category: str) -> None:
     page.get_by_role("button", name=category, exact=True).click(timeout=TIMEOUT_MS)
 
 
-def extract_detail(page, cp: str, category: str, subcategory: str, fallback_name: str) -> dict[str, str]:
+def extract_detail(
+    page, cp: str, category: str, subcategory: str, fallback_name: str
+) -> dict[str, str]:
     info = page.get_by_test_id("private-product-detail-info")
     info.wait_for(state="visible", timeout=DETAIL_TIMEOUT_MS)
-    name = info.locator("h1").inner_text(timeout=DETAIL_TIMEOUT_MS).strip() or fallback_name
+    name = (
+        info.locator("h1").inner_text(timeout=DETAIL_TIMEOUT_MS).strip()
+        or fallback_name
+    )
     detail_format = " ".join(
         value.strip()
-        for value in info.locator(".product-format span[aria-hidden='true']").all_inner_texts()
+        for value in info.locator(
+            ".product-format span[aria-hidden='true']"
+        ).all_inner_texts()
         if value.strip()
     )
-    price = info.locator(".product-price__unit-price").inner_text(
-        timeout=DETAIL_TIMEOUT_MS
-    ).strip()
+    price = (
+        info.locator(".product-price__unit-price")
+        .inner_text(timeout=DETAIL_TIMEOUT_MS)
+        .strip()
+    )
     return {
         "cp": cp,
         "categoria": category,
@@ -258,9 +278,11 @@ def process_subcategory(
 
     for index in range(count):
         card = cards.nth(index)
-        name = card.get_by_test_id("product-cell-name").inner_text(
-            timeout=DETAIL_TIMEOUT_MS
-        ).strip()
+        name = (
+            card.get_by_test_id("product-cell-name")
+            .inner_text(timeout=DETAIL_TIMEOUT_MS)
+            .strip()
+        )
         format_text = " ".join(
             value.strip()
             for value in card.locator(
@@ -268,19 +290,26 @@ def process_subcategory(
             ).all_inner_texts()
             if value.strip()
         )
-        card_price = card.locator(".product-price__unit-price").inner_text(
-            timeout=DETAIL_TIMEOUT_MS
-        ).strip()
+        card_price = (
+            card.locator(".product-price__unit-price")
+            .inner_text(timeout=DETAIL_TIMEOUT_MS)
+            .strip()
+        )
         key = product_key(category, subcategory, name, format_text)
         row_key = (cp, *key)
         if row_key in existing:
-            print(f"        {index + 1}/{count}: ya está en salida; se omite", flush=True)
+            print(
+                f"        {index + 1}/{count}: ya está en salida; se omite", flush=True
+            )
             continue
 
         candidates = reference.get(key, [])
         reference_match = next(
-            (row for row in candidates
-             if normalize_price(card_price) == normalize_price(row["precio_unidad"])),
+            (
+                row
+                for row in candidates
+                if normalize_price(card_price) == normalize_price(row["precio_unidad"])
+            ),
             None,
         )
         if reference_match is not None:
@@ -293,15 +322,23 @@ def process_subcategory(
             continue
 
         if candidates:
-            print(f"        {index + 1}/{count}: precio distinto; abriendo ficha", flush=True)
+            print(
+                f"        {index + 1}/{count}: precio distinto; abriendo ficha",
+                flush=True,
+            )
         button = card.get_by_test_id("open-product-detail")
         button.click(timeout=DETAIL_TIMEOUT_MS)
         row = extract_detail(page, cp, category, subcategory, name)
         append_row(row)
-        row_key = (cp, *product_key(
-            row["categoria"], row["subcategoria"], row["nombre"],
-            row["formato_y_precio_por_kilo"],
-        ))
+        row_key = (
+            cp,
+            *product_key(
+                row["categoria"],
+                row["subcategoria"],
+                row["nombre"],
+                row["formato_y_precio_por_kilo"],
+            ),
+        )
         existing.add(row_key)
         written += 1
         page.get_by_test_id("modal-close-button").click(timeout=DETAIL_TIMEOUT_MS)
@@ -339,89 +376,152 @@ def main() -> int:
                 cp_complete = f"{cp}:COMPLETO"
                 cp_invalid = f"{cp}:INVALIDO"
                 cp_no_service = f"{cp}:SIN_SERVICIO"
-                if any(item in done for item in (cp_complete, cp_invalid, cp_no_service)):
-                    print(f"[{cp_position}/{len(codes)}] CP {cp}: ya comprobado; se omite", flush=True)
+                if any(
+                    item in done for item in (cp_complete, cp_invalid, cp_no_service)
+                ):
+                    print(
+                        f"[{cp_position}/{len(codes)}] CP {cp}: ya comprobado; se omite",
+                        flush=True,
+                    )
                     continue
 
                 print(f"\n[{cp_position}/{len(codes)}] CP {cp}: iniciando", flush=True)
                 try:
                     state = enter_postal_code(page, cp)
                     if state == "INVALIDO":
-                        print(f"[{cp_position}/{len(codes)}] CP {cp} inválido; se omite", flush=True)
+                        print(
+                            f"[{cp_position}/{len(codes)}] CP {cp} inválido; se omite",
+                            flush=True,
+                        )
                         done.add(cp_invalid)
                         save_checkpoint(done)
                         continue
                     if state == "SIN_SERVICIO":
-                        print(f"[{cp_position}/{len(codes)}] CP {cp} sin servicio; se omite", flush=True)
+                        print(
+                            f"[{cp_position}/{len(codes)}] CP {cp} sin servicio; se omite",
+                            flush=True,
+                        )
                         done.add(cp_no_service)
                         save_checkpoint(done)
                         continue
 
                     categories = get_categories(page)
-                    print(f"[{cp_position}/{len(codes)}] Servicio disponible; {len(categories)} categorías", flush=True)
+                    print(
+                        f"[{cp_position}/{len(codes)}] Servicio disponible; {len(categories)} categorías",
+                        flush=True,
+                    )
                     cp_had_error = False
                     for category_position, category in enumerate(categories, start=1):
-                        print(f"  Categoría {category_position}/{len(categories)}: {category}", flush=True)
+                        print(
+                            f"  Categoría {category_position}/{len(categories)}: {category}",
+                            flush=True,
+                        )
                         try:
                             subcategories = open_category(page, category)
                             if not subcategories:
                                 cp_had_error = True
-                                logging.warning("CP=%s categoría sin subcategorías: %s", cp, category)
+                                logging.warning(
+                                    "CP=%s categoría sin subcategorías: %s",
+                                    cp,
+                                    category,
+                                )
                             for subcategory in subcategories:
                                 key = task_key(cp, category, subcategory)
                                 if key in done:
-                                    print(f"    Subcategoría ya completada: {subcategory}", flush=True)
+                                    print(
+                                        f"    Subcategoría ya completada: {subcategory}",
+                                        flush=True,
+                                    )
                                     continue
                                 try:
                                     written = process_subcategory(
-                                        page, cp, category, subcategory, reference, existing
+                                        page,
+                                        cp,
+                                        category,
+                                        subcategory,
+                                        reference,
+                                        existing,
                                     )
                                     done.add(key)
                                     save_checkpoint(done)
-                                    print(f"      Subcategoría guardada; {written} filas nuevas", flush=True)
+                                    print(
+                                        f"      Subcategoría guardada; {written} filas nuevas",
+                                        flush=True,
+                                    )
                                     restore_category_view(page, category)
                                 except Exception:
                                     cp_had_error = True
                                     logging.exception(
                                         "Falló CP=%s categoría=%s subcategoría=%s",
-                                        cp, category, subcategory,
+                                        cp,
+                                        category,
+                                        subcategory,
                                     )
-                                    print(f"      ERROR en {cp} / {category} / {subcategory}; revisar log", flush=True)
+                                    print(
+                                        f"      ERROR en {cp} / {category} / {subcategory}; revisar log",
+                                        flush=True,
+                                    )
                                     try:
                                         restore_category_view(page, category)
                                     except Exception:
-                                        logging.exception("No se pudo recuperar la vista de categoría para CP=%s", cp)
+                                        logging.exception(
+                                            "No se pudo recuperar la vista de categoría para CP=%s",
+                                            cp,
+                                        )
                                         break
                             # Cada iteración de categoría comienza desde su vista índice.
-                            page.get_by_role("link", name="Categorías").click(timeout=TIMEOUT_MS)
+                            page.get_by_role("link", name="Categorías").click(
+                                timeout=TIMEOUT_MS
+                            )
                             page.wait_for_url("**/categories**", timeout=TIMEOUT_MS)
                         except Exception:
                             cp_had_error = True
                             logging.exception("Falló CP=%s categoría=%s", cp, category)
                             try:
-                                page.goto("https://tienda.mercadona.es/categories", wait_until="domcontentloaded", timeout=TIMEOUT_MS)
+                                page.goto(
+                                    "https://tienda.mercadona.es/categories",
+                                    wait_until="domcontentloaded",
+                                    timeout=TIMEOUT_MS,
+                                )
                             except Exception:
-                                logging.exception("No se pudo recuperar el catálogo de CP=%s", cp)
+                                logging.exception(
+                                    "No se pudo recuperar el catálogo de CP=%s", cp
+                                )
                                 break
 
                     if not cp_had_error:
                         done.add(cp_complete)
                         save_checkpoint(done)
-                        print(f"[{cp_position}/{len(codes)}] CP {cp}: completo", flush=True)
+                        print(
+                            f"[{cp_position}/{len(codes)}] CP {cp}: completo",
+                            flush=True,
+                        )
                     else:
-                        print(f"[{cp_position}/{len(codes)}] CP {cp}: parcial; se reanudará lo pendiente", flush=True)
+                        print(
+                            f"[{cp_position}/{len(codes)}] CP {cp}: parcial; se reanudará lo pendiente",
+                            flush=True,
+                        )
                 except PlaywrightTimeoutError:
                     logging.exception("Timeout procesando CP=%s", cp)
-                    print(f"[{cp_position}/{len(codes)}] TIMEOUT CP {cp}; no se marca como completo", flush=True)
+                    print(
+                        f"[{cp_position}/{len(codes)}] TIMEOUT CP {cp}; no se marca como completo",
+                        flush=True,
+                    )
                 except Exception:
                     logging.exception("Error procesando CP=%s", cp)
-                    print(f"[{cp_position}/{len(codes)}] ERROR CP {cp}; no se marca como completo", flush=True)
+                    print(
+                        f"[{cp_position}/{len(codes)}] ERROR CP {cp}; no se marca como completo",
+                        flush=True,
+                    )
         finally:
             try:
                 browser.close()
             except Exception:
                 logging.exception("Error al cerrar Chromium")
-    print(f"Proceso terminado. CSV: {OUTPUT_CSV} | checkpoint: {CHECKPOINT} | log: {ERROR_LOG}", flush=True)
+    print(
+        f"Proceso terminado. CSV: {OUTPUT_CSV} | checkpoint: {CHECKPOINT} | log: {ERROR_LOG}",
+        flush=True,
+    )
     return 0
 
 

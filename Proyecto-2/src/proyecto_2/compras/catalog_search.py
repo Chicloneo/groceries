@@ -23,9 +23,7 @@ def _normalize_text(text: str) -> str:
     """Lowercase text and remove accents for catalog matching."""
     normalized = unicodedata.normalize("NFKD", str(text).casefold())
     return "".join(
-        character
-        for character in normalized
-        if not unicodedata.combining(character)
+        character for character in normalized if not unicodedata.combining(character)
     )
 
 
@@ -33,9 +31,7 @@ def _tokens(text: str) -> list[str]:
     """Devuelve palabras relevantes, sin artículos ni preposiciones comunes."""
     normalized = _normalize_text(text)
     return [
-        token
-        for token in re.findall(r"\w+", normalized)
-        if token not in _STOPWORDS
+        token for token in re.findall(r"\w+", normalized) if token not in _STOPWORDS
     ]
 
 
@@ -119,9 +115,7 @@ def _product_mask(
         return mask
 
     name_and_format = (
-        names.fillna("")
-        + " "
-        + frame["formato"].astype("string").fillna("")
+        names.fillna("") + " " + frame["formato"].astype("string").fillna("")
     )
     for feature in product.features:
         mask &= _contains_all_tokens(name_and_format, feature)
@@ -180,9 +174,7 @@ def search(
         taxonomy_restricted = taxonomy_only
 
         if taxonomy_restricted:
-            taxonomy_mask = (
-                frame["cp"].astype("string").str.strip().eq(response.cp)
-            )
+            taxonomy_mask = frame["cp"].astype("string").str.strip().eq(response.cp)
             if product.categoria is not None:
                 taxonomy_mask &= frame["categoria"].eq(product.categoria)
             if product.subcategoria is not None:
@@ -197,16 +189,10 @@ def search(
             if text_mask.any():
                 matches = matches.loc[text_mask].copy()
         else:
-            matches = frame.loc[
-                _product_mask(frame, product, response.cp)
-            ].copy()
+            matches = frame.loc[_product_mask(frame, product, response.cp)].copy()
 
         used_feature_fallback = False
-        if (
-            not taxonomy_restricted
-            and matches.empty
-            and product.features
-        ):
+        if not taxonomy_restricted and matches.empty and product.features:
             # Si el nombre/categoría existen pero no hay fila que cumpla algún
             # detalle expreso (por ejemplo, una marca ausente), ofrecemos todas
             # las coincidencias de la descripción base y lo indicamos al usuario.

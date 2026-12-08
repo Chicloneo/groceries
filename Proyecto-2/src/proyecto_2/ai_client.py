@@ -50,7 +50,7 @@ def _mock_selection(text: str, response_model: type[ResponseT]) -> ResponseT:
         options_text = text.split("Opciones disponibles:\n", 1)[1]
         options_text = options_text.split("\n\nRespuesta del usuario:", 1)[0]
         options = json.loads(options_text)
-    except (IndexError, json.JSONDecodeError):
+    except IndexError, json.JSONDecodeError:
         options = []
 
     if answer.isdigit():
@@ -133,6 +133,4 @@ def structured_chat(
     if provider == "groq":
         return groq_structured_chat(text, system_prompt, response_model)
 
-    raise ValueError(
-        f"AI_PROVIDER debe ser 'mock' o 'groq', recibido: {provider}"
-    )
+    raise ValueError(f"AI_PROVIDER debe ser 'mock' o 'groq', recibido: {provider}")

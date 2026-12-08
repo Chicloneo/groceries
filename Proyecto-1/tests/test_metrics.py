@@ -52,18 +52,12 @@ def test_category_price_extremes_use_category_means(products):
 
     extremes = category_price_extremes(averages)
 
-    assert extremes["mas_baratas"] == [
-        {"categoria": "Zumos", "precio_medio": 2.0}
-    ]
-    assert extremes["mas_caras"] == [
-        {"categoria": "Bebidas", "precio_medio": 3.0}
-    ]
+    assert extremes["mas_baratas"] == [{"categoria": "Zumos", "precio_medio": 2.0}]
+    assert extremes["mas_caras"] == [{"categoria": "Bebidas", "precio_medio": 3.0}]
 
 
 def test_most_common_container_excludes_review_placeholder(products):
-    assert most_common_container(products) == [
-        {"envase": "Botella", "apariciones": 2}
-    ]
+    assert most_common_container(products) == [{"envase": "Botella", "apariciones": 2}]
 
 
 def test_calculate_metrics_returns_all_requested_summaries(products):

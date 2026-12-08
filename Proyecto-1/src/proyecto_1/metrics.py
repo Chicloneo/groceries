@@ -11,9 +11,7 @@ def _price_data(products: pd.DataFrame) -> pd.DataFrame:
     required = {"categoria", "precio_unidad"}
     missing = sorted(required - set(products.columns))
     if missing:
-        raise MetricInputError(
-            f"Faltan columnas requeridas: {', '.join(missing)}"
-        )
+        raise MetricInputError(f"Faltan columnas requeridas: {', '.join(missing)}")
 
     result = products[["categoria", "precio_unidad"]].copy()
     price_text = (
@@ -28,7 +26,10 @@ def _price_data(products: pd.DataFrame) -> pd.DataFrame:
         raise MetricInputError("Hay precios vacíos o no numéricos.")
     if (result["precio_unidad"] <= 0).any():
         raise MetricInputError("Todos los precios deben ser mayores que cero.")
-    if result["categoria"].isna().any() or result["categoria"].astype("string").str.strip().eq("").any():
+    if (
+        result["categoria"].isna().any()
+        or result["categoria"].astype("string").str.strip().eq("").any()
+    ):
         raise MetricInputError("Hay categorías vacías.")
     return result
 
@@ -50,9 +51,7 @@ def product_counts(products: pd.DataFrame) -> dict[str, list[dict[str, object]]]
     required = {"categoria", "subcategoria", "nombre"}
     missing = sorted(required - set(products.columns))
     if missing:
-        raise MetricInputError(
-            f"Faltan columnas requeridas: {', '.join(missing)}"
-        )
+        raise MetricInputError(f"Faltan columnas requeridas: {', '.join(missing)}")
 
     category_counts = (
         products.groupby("categoria")["nombre"]
@@ -71,9 +70,7 @@ def product_counts(products: pd.DataFrame) -> dict[str, list[dict[str, object]]]
         if counts.empty:
             return []
         largest = counts["productos"].max()
-        return counts.loc[counts["productos"].eq(largest)].to_dict(
-            orient="records"
-        )
+        return counts.loc[counts["productos"].eq(largest)].to_dict(orient="records")
 
     return {
         "categorias_con_mas_productos": leaders(category_counts),
@@ -86,9 +83,7 @@ def category_price_extremes(
 ) -> dict[str, list[dict[str, object]]]:
     """Devuelve las categorías con menor y mayor precio medio por envase."""
     if not {"categoria", "precio_medio"} <= set(average_prices.columns):
-        raise MetricInputError(
-            "Se requieren las columnas categoria y precio_medio."
-        )
+        raise MetricInputError("Se requieren las columnas categoria y precio_medio.")
     if average_prices.empty:
         return {"mas_baratas": [], "mas_caras": []}
 

@@ -13,7 +13,6 @@ log = logging.getLogger(__name__)
 
 
 class Estado(TypedDict, total=False):
-
     # Memoria compartida del grafo: guarda la entrada, las selecciones previas
     # y los resultados parciales mientras ejecuta entender, buscar y responder.
     # Se crea al invocar app desde el frontend o el resto de entradas del proyecto.
@@ -41,7 +40,7 @@ def entender_peticion(estado: Estado) -> dict:
             values["subcategoria"] = subcategoria
             productos.append(type(producto).model_validate(values))
         peticion = peticion.model_copy(update={"products": productos})
-        
+
     return {
         "peticion_estructurada": peticion,
         "codigo_postal": peticion.cp,
@@ -94,6 +93,7 @@ def responder_usuario(estado: Estado) -> dict:
         len(estado["productos_encontrados"]),
     )
     return {"respuesta_final": respuesta}
+
 
 # Construcción del grafo
 graph = StateGraph(Estado)

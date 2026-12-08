@@ -113,20 +113,27 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 import joblib
 
+
 def create_pipeline():
-    return Pipeline([
-        ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5))),
-        ("classifier", LogisticRegression(max_iter=1000)),
-    ])
+    return Pipeline(
+        [
+            ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5))),
+            ("classifier", LogisticRegression(max_iter=1000)),
+        ]
+    )
+
 
 category_model = create_pipeline().fit(data["nombre"], data["categoria"])
 subcategory_model = create_pipeline().fit(data["nombre"], data["subcategoria"])
 
-joblib.dump({
-    "format_version": 1,
-    "category_model": category_model,
-    "subcategory_model": subcategory_model,
-}, "models/clasificador_productos.joblib")
+joblib.dump(
+    {
+        "format_version": 1,
+        "category_model": category_model,
+        "subcategory_model": subcategory_model,
+    },
+    "models/clasificador_productos.joblib",
+)
 ```
 
 ## Código principal

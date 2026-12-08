@@ -18,6 +18,8 @@ def test_cli_processes_checked_in_catalog_sample(capsys):
     assert output["filas_validas"] == 4275
     assert output["filas_invalidas"] == 0
 """
+
+
 @pytest.mark.integration
 def mock_test():
-    assert 1==1
+    assert 1 == 1

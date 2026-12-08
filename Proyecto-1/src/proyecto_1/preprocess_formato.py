@@ -7,6 +7,7 @@ de entrada y añadiendo únicamente los campos derivados de `formato`.
 Uso desde cualquier directorio:
     uv run python src/proyecto_1/preprocess_formato.py
 """
+
 from __future__ import annotations
 
 import re
@@ -132,7 +133,9 @@ def extract_format_values(row: pd.Series) -> dict[str, Any]:
     # Recuento de unidades explícito. El primer recuento del formato es el
     # número de unidades principales del pack (p. ej. 3 botes, 20 bolsitas).
     count_matches = list(COUNT_RE.finditer(text))
-    pack_count = parse_number(count_matches[0].group("count")) if count_matches else None
+    pack_count = (
+        parse_number(count_matches[0].group("count")) if count_matches else None
+    )
     is_pack = bool(pack_count is not None and pack_count > 1)
 
     # Escurrido prevalece siempre sobre el contenido neto. En un pack, el
@@ -164,7 +167,9 @@ def extract_format_values(row: pd.Series) -> dict[str, Any]:
             total_multiplier = 1
 
     if amount is not None and unit is not None:
-        total_amount, measure = normalize_physical_amount(amount * total_multiplier, unit)
+        total_amount, measure = normalize_physical_amount(
+            amount * total_multiplier, unit
+        )
     else:
         total_amount, measure = pd.NA, pd.NA
 
@@ -203,8 +208,14 @@ def main() -> None:
         index=df.index,
         columns=OUTPUT_COLUMNS,
     )
-    for column in ("numero_unidades_pack", "numero_subunidades_pack_por_unidad", "cantidad_producto"):
-        parsed[column] = pd.to_numeric(parsed[column], errors="coerce").astype("Float64")
+    for column in (
+        "numero_unidades_pack",
+        "numero_subunidades_pack_por_unidad",
+        "cantidad_producto",
+    ):
+        parsed[column] = pd.to_numeric(parsed[column], errors="coerce").astype(
+            "Float64"
+        )
     parsed["es_pack"] = parsed["es_pack"].astype("boolean")
     result = pd.concat([df, parsed], axis=1)
 

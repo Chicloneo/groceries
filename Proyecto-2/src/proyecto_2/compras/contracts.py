@@ -10,11 +10,12 @@ from ..clasificador.categorias import CATEGORIAS, SUBCATEGORIAS
 # Dejamos los campos requeridos en el JSON incluso cuando aceptan null. Así el
 # modelo debe declarar qué información no pudo extraer, en vez de omitirla.
 
-Unit = Literal['L','kg','100 g','ud','100 ml','docena','lavado','m']
+Unit = Literal["L", "kg", "100 g", "ud", "100 ml", "docena", "lavado", "m"]
 # Separada de Unit: estas son magnitudes que la persona puede pedir.
 RequestedUnit = Literal["g", "kg", "ml", "L", "ud", "docena", "pack"]
 # El preprocesado convierte el contenido físico a gramos, mililitros o metros.
 ProductMeasure = Literal["g", "ml", "m"]
+
 
 class Producto(BaseModel):
     """Intención pedida por el usuario, todavía sin datos de catálogo."""
@@ -64,20 +65,24 @@ class Producto(BaseModel):
         description="Pista de subclasificación; null si no es clara."
     )
 
-    @field_validator("categoria", mode='before')
+    @field_validator("categoria", mode="before")
     @classmethod
     def validar_categoria(cls, value):
         if value is not None and value not in CATEGORIAS:
-            raise ValueError(f"El modelo falló al predecir la categoría \
-                             {value} dentro de CATEGORIAS")
+            raise ValueError(
+                f"El modelo falló al predecir la categoría \
+                             {value} dentro de CATEGORIAS"
+            )
         return value
 
-    @field_validator("subcategoria", mode='before')
+    @field_validator("subcategoria", mode="before")
     @classmethod
     def validar_subcategoria(cls, value):
         if value is not None and value not in SUBCATEGORIAS:
-            raise ValueError(f"El modelo falló al predecir la subcategoría \
-                             {value} dentro de SUBCATEGORIAS")
+            raise ValueError(
+                f"El modelo falló al predecir la subcategoría \
+                             {value} dentro de SUBCATEGORIAS"
+            )
         return value
 
 
@@ -115,7 +120,9 @@ class CatalogProduct(BaseModel):
     es_pack: bool
     numero_unidades_pack: int | None
     numero_subunidades_pack_por_unidad: int | None
-    cantidad_producto: float | None = Field(alias="cantidad producto") #quitar el alias si vuelvo a ejecutar el script de extracción
+    cantidad_producto: float | None = Field(
+        alias="cantidad producto"
+    )  # quitar el alias si vuelvo a ejecutar el script de extracción
     medida_producto: ProductMeasure | None
 
     @field_validator(
@@ -137,7 +144,7 @@ class CatalogProduct(BaseModel):
         try:
             if math.isnan(value):
                 return None
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             pass
         return value
 
@@ -190,6 +197,3 @@ class SelectionRequest(BaseModel):
 
 class LLMError(Exception):
     """Error del proveedor LLM o de una respuesta que no cumple Pydantic."""
-
-
-

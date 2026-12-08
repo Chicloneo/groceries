@@ -5,7 +5,9 @@ import pandas as pd
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[3]
-CATALOG_PATH = PROJECT_DIR.parent / "Data" / "Clean" / "preprocesado_1_madrid_centro.csv"
+CATALOG_PATH = (
+    PROJECT_DIR.parent / "Data" / "Clean" / "preprocesado_1_madrid_centro.csv"
+)
 
 
 # Guarda una vez el mapa calculado para no releer y procesar el CSV en cada llamada.
@@ -14,7 +16,7 @@ def cargar_mapa_categoria_subcategoria() -> dict[str, list[str]]:
     """Lee el catálogo y crea el mapa categoría -> subcategorías."""
     frame = pd.read_csv(CATALOG_PATH, sep=";", encoding="utf-8-sig")
 
-    category_subcategories = {} # es de tipo dict[str, set[str]]
+    category_subcategories = {}  # es de tipo dict[str, set[str]]
 
     relationships = frame[["categoria", "subcategoria"]].dropna().drop_duplicates()
 

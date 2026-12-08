@@ -219,7 +219,4 @@ def test_name_search_normalizes_case_accents_and_spaces(tmp_path):
 
     assert result["status"] == "options"
     assert result["match_count"] == 1
-    assert (
-        result["options"][0]["product"]["nombre"]
-        == "Pizza carbonara FAMILIAR"
-    )
+    assert result["options"][0]["product"]["nombre"] == "Pizza carbonara FAMILIAR"

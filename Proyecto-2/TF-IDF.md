@@ -140,10 +140,12 @@ y se puede usar `predict` para clasificar nombres nuevos:
 from proyecto_2.clasificador.classifier import ProductClassifier
 
 clasificador = ProductClassifier.load()
-predicciones = clasificador.predict([
-    "Leche de avena sin azúcar 1 L",
-    "Pintalabios mate rojo 24 h",
-])
+predicciones = clasificador.predict(
+    [
+        "Leche de avena sin azúcar 1 L",
+        "Pintalabios mate rojo 24 h",
+    ]
+)
 
 print(predicciones)
 ```

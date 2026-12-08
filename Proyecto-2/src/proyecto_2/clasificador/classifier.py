@@ -67,10 +67,7 @@ class ProductClassifier:
                     round(options[0][1], 3) for options in subcategories
                 ],
                 "alternativas_subcategoria": [
-                    "; ".join(
-                        f"{label} ({score:.2f})"
-                        for label, score in options[1:]
-                    )
+                    "; ".join(f"{label} ({score:.2f})" for label, score in options[1:])
                     for options in subcategories
                 ],
             }

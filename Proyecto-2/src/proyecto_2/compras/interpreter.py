@@ -118,6 +118,3 @@ def parse_request(text: str, cp: str | None = None) -> ShoppingRequest:
         cp=cp if cp is not None else payload.cp,
         products=payload.products,
     )
-
-
-

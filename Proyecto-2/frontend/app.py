@@ -191,11 +191,7 @@ with col_categoria:
         index=0,
     )
 
-subcategorias_disponibles = (
-    [""] + mapa_taxonomia[categoria]
-    if categoria
-    else [""]
-)
+subcategorias_disponibles = [""] + mapa_taxonomia[categoria] if categoria else [""]
 with col_subcategoria:
     subcategoria = st.selectbox(
         "Subcategoría",
@@ -247,8 +243,7 @@ if texto:
     with st.chat_message("assistant", avatar="🛒"):
         if st.session_state.opciones_pendientes:
             ids_opciones = tuple(
-                opcion["option_id"]
-                for opcion in st.session_state.opciones_pendientes
+                opcion["option_id"] for opcion in st.session_state.opciones_pendientes
             )
             clave_seleccion = (texto.strip().casefold(), ids_opciones)
             seleccion = st.session_state.seleccion_cache.get(clave_seleccion)
@@ -263,9 +258,7 @@ if texto:
                         )
                     except Exception as error:
                         st.session_state.procesando_seleccion = False
-                        st.error(
-                            f"No pude interpretar la selección: {error}"
-                        )
+                        st.error(f"No pude interpretar la selección: {error}")
                         st.stop()
                 st.session_state.procesando_seleccion = False
                 st.session_state.seleccion_cache[clave_seleccion] = seleccion
@@ -276,10 +269,12 @@ if texto:
                     or "¿Qué opción quieres y cuántas unidades?"
                 )
                 st.markdown(respuesta)
-                st.session_state.mensajes.append({
-                    "role": "assistant",
-                    "content": respuesta,
-                })
+                st.session_state.mensajes.append(
+                    {
+                        "role": "assistant",
+                        "content": respuesta,
+                    }
+                )
                 st.stop()
 
             opciones_por_id = {
@@ -291,9 +286,7 @@ if texto:
                 producto = opcion["product"]
                 cantidad = linea.sale_quantity
                 cesta = st.session_state.cesta
-                cesta[linea.option_id] = (
-                    cesta.get(linea.option_id, 0) + cantidad
-                )
+                cesta[linea.option_id] = cesta.get(linea.option_id, 0) + cantidad
                 st.session_state.cesta = cesta
                 st.session_state.opciones_por_id[linea.option_id] = opcion
 
@@ -305,9 +298,7 @@ if texto:
             for linea in seleccion.selections:
                 opcion = opciones_por_id[linea.option_id]
                 producto = opcion["product"]
-                subtotal = (
-                    float(producto["precio"]) * linea.sale_quantity
-                )
+                subtotal = float(producto["precio"]) * linea.sale_quantity
                 lineas.append(
                     f"- {linea.sale_quantity} × {producto['nombre']} "
                     f"({producto['formato']}) | "
@@ -317,10 +308,12 @@ if texto:
             respuesta = "\n".join(lineas)
             respuesta += f"\n\n**Total cesta: {total:.2f} €**"
             st.markdown(respuesta)
-            st.session_state.mensajes.append({
-                "role": "assistant",
-                "content": respuesta,
-            })
+            st.session_state.mensajes.append(
+                {
+                    "role": "assistant",
+                    "content": respuesta,
+                }
+            )
             st.session_state.opciones_pendientes = []
             st.session_state.categoria_seleccionada = None
             st.session_state.subcategoria_seleccionada = None
@@ -328,25 +321,25 @@ if texto:
 
         with st.spinner("Buscando opciones..."):
             try:
-                resultado = app.invoke({
-                    "peticion_usuario": texto,
-                    "codigo_postal": "28012",
-                    "categoria_seleccionada":
-                        st.session_state.categoria_seleccionada,
-                    "subcategoria_seleccionada":
-                        st.session_state.subcategoria_seleccionada,
-                })
+                resultado = app.invoke(
+                    {
+                        "peticion_usuario": texto,
+                        "codigo_postal": "28012",
+                        "categoria_seleccionada": st.session_state.categoria_seleccionada,
+                        "subcategoria_seleccionada": st.session_state.subcategoria_seleccionada,
+                    }
+                )
                 respuesta = resultado["respuesta_final"]
                 st.markdown(respuesta)
-                st.session_state.mensajes.append({
-                    "role": "assistant",
-                    "content": respuesta,
-                })
+                st.session_state.mensajes.append(
+                    {
+                        "role": "assistant",
+                        "content": respuesta,
+                    }
+                )
 
                 opciones = []
-                for resultado_busqueda in resultado.get(
-                    "productos_encontrados", []
-                ):
+                for resultado_busqueda in resultado.get("productos_encontrados", []):
                     opciones.extend(resultado_busqueda.get("options", []))
                 st.session_state.opciones_pendientes = opciones
                 st.session_state.seleccion_actual = None

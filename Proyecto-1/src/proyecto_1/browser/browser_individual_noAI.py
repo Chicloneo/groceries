@@ -6,7 +6,8 @@ CATEGORIA = "Aperitivos"
 SUB_CATEGORIA = "Patatas fritas y snacks"
 PRODUCTO = "Patatas fritas onduladas Hacendado"
 
-def introducir_CP(page, cp:str=CP):
+
+def introducir_CP(page, cp: str = CP):
     """Introducir código postal en la primera página de Mercadona"""
 
     print(f"\n {page.title()} \n")
@@ -21,12 +22,11 @@ def introducir_CP(page, cp:str=CP):
         # IA, pero la idea la tengo clara
         page.wait_for_url(
             lambda url: (
-                "tienda.mercadona.es" in url.lower()
-                or "telecompra" in url.lower()
+                "tienda.mercadona.es" in url.lower() or "telecompra" in url.lower()
             ),
             wait_until="domcontentloaded",
             timeout=30000,
-            )
+        )
     except TimeoutError as te:
         print(f"Error de conexión: {te}")
 
@@ -38,9 +38,10 @@ def introducir_CP(page, cp:str=CP):
 
     return page, url
 
+
 def wait_images(page):
 
-    # Esperamos a  que las imágenes se carguen. Nos desplazamos por la página. 
+    # Esperamos a  que las imágenes se carguen. Nos desplazamos por la página.
     # Hay que parecer lo más humano posible. También para hacer buenas screenshots
     # Código con IA
     page.evaluate("""
@@ -53,7 +54,8 @@ def wait_images(page):
             window.scrollTo(0, 0);
         }
     """)
-    page.wait_for_function("""
+    page.wait_for_function(
+        """
         () => {
             const imgs = [...document.querySelectorAll(
                 ".product-cell__image-wrapper img"
@@ -61,14 +63,17 @@ def wait_images(page):
             return imgs.length > 0 &&
                    imgs.every(img => img.complete && img.naturalWidth > 0);
         }
-    """, timeout=60000)
+    """,
+        timeout=60000,
+    )
 
     return page
+
 
 def entrar_en_categorias(page):
 
     page.get_by_role("link", name="Categorías").click()
-    page.wait_for_url("**/tienda**") #buscamos "tienda" en cualquier parte de la url
+    page.wait_for_url("**/tienda**")  # buscamos "tienda" en cualquier parte de la url
 
     page = wait_images(page)
 
@@ -77,10 +82,11 @@ def entrar_en_categorias(page):
 
     return page
 
-def entrar_a_categoria(page, categoria:str=CATEGORIA):
+
+def entrar_a_categoria(page, categoria: str = CATEGORIA):
 
     page.get_by_role("button", name=categoria, exact=True).click()
-    page.wait_for_load_state("domcontentloaded") #IA. Aün no entiendo qué hace
+    page.wait_for_load_state("domcontentloaded")  # IA. Aün no entiendo qué hace
 
     page = wait_images(page)
     print(f"Hemos entrado a la categoría {categoria}: {page.url}")
@@ -88,7 +94,8 @@ def entrar_a_categoria(page, categoria:str=CATEGORIA):
 
     return page
 
-def entrar_a_subcategoria(page, subcategoria:str=SUB_CATEGORIA):
+
+def entrar_a_subcategoria(page, subcategoria: str = SUB_CATEGORIA):
 
     page.get_by_role("button", name=subcategoria, exact=True).click()
 
@@ -98,7 +105,8 @@ def entrar_a_subcategoria(page, subcategoria:str=SUB_CATEGORIA):
 
     return page
 
-def entrar_a_producto(page, producto:str=PRODUCTO):
+
+def entrar_a_producto(page, producto: str = PRODUCTO):
 
     page.get_by_role("button", name=producto).click()
 
@@ -107,6 +115,7 @@ def entrar_a_producto(page, producto:str=PRODUCTO):
     page.screenshot(path=f"Screenshots/6_{producto}.png")
 
     return page
+
 
 def obtener_datos_producto(page):
 
@@ -135,17 +144,18 @@ def main():
 
         page, url = introducir_CP(page)
 
-        if 'telecompra' not in url:
+        if "telecompra" not in url:
             page = entrar_en_categorias(page)
             page = entrar_a_categoria(page)
             page = entrar_a_subcategoria(page)
             page = entrar_a_producto(page)
             page = obtener_datos_producto(page)
         else:
-            #El Código Postal no tiene Mercadona
+            # El Código Postal no tiene Mercadona
             print(f"El Código Postal {CP} no tiene Mercadona")
 
         browser.close()
+
 
 if __name__ == "__main__":
     main()

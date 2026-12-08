@@ -37,9 +37,9 @@ def main(argv: list[str] | None = None) -> int:
         "filas_totales": len(catalog),
         "filas_validas": len(valid),
         "filas_invalidas": len(invalid),
-        "errores_validacion": invalid[
-            ["row_number", "validation_error"]
-        ].to_dict(orient="records"),
+        "errores_validacion": invalid[["row_number", "validation_error"]].to_dict(
+            orient="records"
+        ),
         "metricas": metrics,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))

@@ -26,28 +26,32 @@ class ProductoMercadona(BaseModel):
     unidad_escurrida: str | None = None
     es_pack: bool
 
-    @field_validator("numero_unidades_contenido",
-                    "numero_unidades_contenido_total",
-                    "cantidad_por_unidad",
-                    "unidad_por_unidad",
-                    "cantidad_neta",
-                    "unidad_neta",
-                    "cantidad_escurrida",
-                    "unidad_escurrida",
-                    mode="before")
+    @field_validator(
+        "numero_unidades_contenido",
+        "numero_unidades_contenido_total",
+        "cantidad_por_unidad",
+        "unidad_por_unidad",
+        "cantidad_neta",
+        "unidad_neta",
+        "cantidad_escurrida",
+        "unidad_escurrida",
+        mode="before",
+    )
     @classmethod
     def pandas_null_to_none(cls, value):
         if value is None or pd.isna(value) or value == "":
             return None
         return value
 
-    @field_validator("precio_unidad",
-                      "cantidad_por_unidad",
-                      "cantidad_neta",
-                      "cantidad_escurrida",
-                      "numero_unidades_contenido_total",
-                      "numero_unidades_contenido",
-                      mode="before")
+    @field_validator(
+        "precio_unidad",
+        "cantidad_por_unidad",
+        "cantidad_neta",
+        "cantidad_escurrida",
+        "numero_unidades_contenido_total",
+        "numero_unidades_contenido",
+        mode="before",
+    )
     @classmethod
     def parse_decimal(cls, value):
         if value is None or pd.isna(value) or value == "":
@@ -56,8 +60,7 @@ class ProductoMercadona(BaseModel):
             value = value.strip().replace("€", "").replace(",", ".").split()[0]
         return float(value)
 
-    @field_validator("numero_unidades_venta", 
-                     mode="before")
+    @field_validator("numero_unidades_venta", mode="before")
     @classmethod
     def parse_integer(cls, value):
         if value is None or pd.isna(value) or value == "":

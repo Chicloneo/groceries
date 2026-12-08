@@ -22,9 +22,7 @@ def _structured_chat(
 ) -> ResponseT:
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
-        raise LLMError(
-            "Falta GROQ_API_KEY. Configúrala en el entorno o en .env."
-        )
+        raise LLMError("Falta GROQ_API_KEY. Configúrala en el entorno o en .env.")
 
     client = OpenAI(
         api_key=api_key,
@@ -61,10 +59,12 @@ def _normalize_shopping_payload(data: object) -> dict:
         if isinstance(singular, dict):
             products = [singular]
         elif isinstance(singular, str) and singular.strip():
-            products = [{
-                "original_text": singular,
-                "pseudo_name": singular,
-            }]
+            products = [
+                {
+                    "original_text": singular,
+                    "pseudo_name": singular,
+                }
+            ]
         else:
             products = []
 
@@ -91,16 +91,20 @@ def _normalize_shopping_payload(data: object) -> dict:
         if not isinstance(features, list):
             features = []
 
-        normalized_products.append({
-            "original_text": str(name),
-            "pseudo_name": str(pseudo_name),
-            "search_terms": [str(term) for term in search_terms],
-            "requested_quantity": product.get("requested_quantity", product.get("quantity")),
-            "requested_unit": product.get("requested_unit", product.get("unit")),
-            "features": [str(feature) for feature in features],
-            "categoria": product.get("categoria"),
-            "subcategoria": product.get("subcategoria"),
-        })
+        normalized_products.append(
+            {
+                "original_text": str(name),
+                "pseudo_name": str(pseudo_name),
+                "search_terms": [str(term) for term in search_terms],
+                "requested_quantity": product.get(
+                    "requested_quantity", product.get("quantity")
+                ),
+                "requested_unit": product.get("requested_unit", product.get("unit")),
+                "features": [str(feature) for feature in features],
+                "categoria": product.get("categoria"),
+                "subcategoria": product.get("subcategoria"),
+            }
+        )
 
     cp = data.get("cp")
     if not isinstance(cp, str):

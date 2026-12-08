@@ -80,29 +80,31 @@ def test_simple_graph_template(monkeypatch):
 
 
 def test_search_response_is_rendered_as_numbered_list():
-    respuesta = generar_respuesta([
-        {
-            "request_product": {"original_text": "arroz integral"},
-            "status": "options",
-            "notice": None,
-            "options": [
-                {
-                    "product": {
-                        "nombre": "Arroz integral",
-                        "formato": "Paquete 1 kg",
-                        "precio": 1.65,
-                    }
-                },
-                {
-                    "product": {
-                        "nombre": "Arroz integral largo",
-                        "formato": "Paquete 1 kg",
-                        "precio": 1.95,
-                    }
-                },
-            ],
-        }
-    ])
+    respuesta = generar_respuesta(
+        [
+            {
+                "request_product": {"original_text": "arroz integral"},
+                "status": "options",
+                "notice": None,
+                "options": [
+                    {
+                        "product": {
+                            "nombre": "Arroz integral",
+                            "formato": "Paquete 1 kg",
+                            "precio": 1.65,
+                        }
+                    },
+                    {
+                        "product": {
+                            "nombre": "Arroz integral largo",
+                            "formato": "Paquete 1 kg",
+                            "precio": 1.95,
+                        }
+                    },
+                ],
+            }
+        ]
+    )
 
     assert "1. Arroz integral" in respuesta
     assert "2. Arroz integral largo" in respuesta
@@ -112,11 +114,13 @@ def test_graph_logs_provider_and_product_count(monkeypatch, caplog):
     monkeypatch.setenv("AI_PROVIDER", "mock")
     caplog.set_level(logging.INFO)
 
-    graph.responder_usuario({
-        "productos_encontrados": [
-            {"status": "no_matches", "request_product": {"original_text": "leche"}},
-        ],
-    })
+    graph.responder_usuario(
+        {
+            "productos_encontrados": [
+                {"status": "no_matches", "request_product": {"original_text": "leche"}},
+            ],
+        }
+    )
 
     assert "busqueda_fin provider=mock productos=1" in caplog.text
 
@@ -131,15 +135,12 @@ def test_frontend_selects_option_by_number():
     assert buscar_opcion_por_numero("texto", opciones) is None
 
 
-
 def test_taxonomy_contains_all_processed_categories():
     mapa = cargar_mapa_categoria_subcategoria()
 
     assert len(mapa) == 24
     assert "Huevos, leche y mantequilla" in mapa
-    assert "Leche y bebidas vegetales" in mapa[
-        "Huevos, leche y mantequilla"
-    ]
+    assert "Leche y bebidas vegetales" in mapa["Huevos, leche y mantequilla"]
 
 
 def test_groq_client_returns_pydantic_payload(monkeypatch):
@@ -152,21 +153,31 @@ def test_groq_client_returns_pydantic_payload(monkeypatch):
     class FakeCompletions:
         def create(self, **kwargs):
             captured.update(kwargs)
-            return type("Response", (), {
-                "choices": [
-                    type("Choice", (), {
-                        "message": type("Message", (), {
-                            "content": __import__("json").dumps(payload),
-                        })()
-                    })()
-                ]
-            })()
+            return type(
+                "Response",
+                (),
+                {
+                    "choices": [
+                        type(
+                            "Choice",
+                            (),
+                            {
+                                "message": type(
+                                    "Message",
+                                    (),
+                                    {
+                                        "content": __import__("json").dumps(payload),
+                                    },
+                                )()
+                            },
+                        )()
+                    ]
+                },
+            )()
 
     class FakeClient:
         def __init__(self, **kwargs):
-            self.chat = type("Chat", (), {
-                "completions": FakeCompletions()
-            })()
+            self.chat = type("Chat", (), {"completions": FakeCompletions()})()
 
     monkeypatch.setenv("GROQ_API_KEY", "test")
     monkeypatch.setattr(groq, "OpenAI", FakeClient)
@@ -328,12 +339,8 @@ def test_mock_provider_returns_selection(monkeypatch):
 
 def test_basket_accumulates_two_selections():
     opciones = {
-        "pizza-1": {
-            "product": {"nombre": "Pizza familiar", "precio": 3.40}
-        },
-        "pizza-2": {
-            "product": {"nombre": "Pizza barbacoa", "precio": 2.50}
-        },
+        "pizza-1": {"product": {"nombre": "Pizza familiar", "precio": 3.40}},
+        "pizza-2": {"product": {"nombre": "Pizza barbacoa", "precio": 2.50}},
     }
     cesta = {"pizza-1": 1}
     cesta["pizza-2"] = cesta.get("pizza-2", 0) + 2

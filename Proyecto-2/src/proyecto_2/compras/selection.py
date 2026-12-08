@@ -82,10 +82,7 @@ def interpretar_seleccion(
         ensure_ascii=False,
     )
     prompt = (
-        "Opciones disponibles:\n"
-        f"{opciones_json}\n\n"
-        "Respuesta del usuario:\n"
-        f"{texto}"
+        f"Opciones disponibles:\n{opciones_json}\n\nRespuesta del usuario:\n{texto}"
     )
     if texto.strip().isdigit():
         posicion = int(texto.strip())
@@ -105,10 +102,7 @@ def interpretar_seleccion(
     )
 
     valid_ids = {opcion["option_id"] for opcion in opciones}
-    if any(
-        seleccion.option_id not in valid_ids
-        for seleccion in result.selections
-    ):
+    if any(seleccion.option_id not in valid_ids for seleccion in result.selections):
         return SelectionRequest(
             selections=[],
             needs_clarification=True,
@@ -120,8 +114,7 @@ def interpretar_seleccion(
     cantidades: dict[str, int] = {}
     for seleccion in result.selections:
         cantidades[seleccion.option_id] = (
-            cantidades.get(seleccion.option_id, 0)
-            + seleccion.sale_quantity
+            cantidades.get(seleccion.option_id, 0) + seleccion.sale_quantity
         )
 
     return SelectionRequest(

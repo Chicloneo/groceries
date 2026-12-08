@@ -1,5 +1,6 @@
 .vscode/
 Data/Raw/*.csv
 # Streamlit agent skills (environment-specific symlinks)
-.agents
-.claude
+.agents/
+.claude/
+.env

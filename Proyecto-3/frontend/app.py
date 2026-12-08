@@ -9,6 +9,7 @@ from proyecto_2.compras.selection import interpretar_seleccion, sumar_cesta
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 LOGO_PATH = PROJECT_DIR / "frontend" / "assets" / "groceries-ai-logo.svg"
+BASKET_IMAGE_PATH = PROJECT_DIR / "frontend" / "assets" / "basket.png"
 POSTAL_CODE = "28012"
 
 EXAMPLES = [
@@ -75,14 +76,12 @@ def show_welcome_page() -> None:
         st.space("large")
         st.image(
             str(LOGO_PATH),
-            width=480,
+            width=640,
             alt="Marca de groceries.ai con una cesta naranja y letras verdes y naranjas.",
         )
-        st.caption("Tu asistente inteligente para la compra de cada día")
         st.title("¿Qué ponemos en la cesta?", text_alignment="center")
         st.markdown(
-            "Busca productos del catálogo con tus propias palabras y elige "
-            "las opciones que mejor encajan contigo.",
+            "Tu asistente inteligente para la compra de cada día",
             text_alignment="center",
         )
         st.button(
@@ -93,6 +92,14 @@ def show_welcome_page() -> None:
             width="content",
             on_click=start_shopping,
         )
+
+    with st.bottom:
+        with st.container(horizontal_alignment="left"):
+            st.image(
+                str(BASKET_IMAGE_PATH),
+                width=320,
+                alt="Cesta de mimbre con frutas y verduras frescas.",
+            )
 
 
 def reset_example_state() -> None:

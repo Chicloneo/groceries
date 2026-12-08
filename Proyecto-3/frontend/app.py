@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from pathlib import Path
 
 import streamlit as st
@@ -14,6 +16,25 @@ EXAMPLES = [
     "Aceite de oliva virgen extra Hacendado 1 litro",
     "Huevos frescos 12 unidades",
 ]
+
+NUMBERED_OPTION_PATTERNS = (
+    r"(\d+)",
+    r"(?:quiero\s+)?(?:la\s+)?opci[oó]n\s+(?:n[uú]mero\s+)?(\d+)",
+    r"(?:elijo|escojo|selecciono)\s+(?:la\s+)?opci[oó]n\s+(\d+)",
+    r"me\s+quedo\s+con\s+(?:la\s+)?opci[oó]n\s+(\d+)",
+)
+SELECTION_MARKERS = {
+    "barata",
+    "barato",
+    "elige",
+    "elijo",
+    "escojo",
+    "formato",
+    "opcion",
+    "precio",
+    "selecciono",
+}
+IGNORED_SELECTION_WORDS = {"con", "de", "el", "la", "me", "por", "quiero"}
 
 
 st.set_page_config(
@@ -184,26 +205,80 @@ def add_message(role: str, content: str) -> None:
         st.markdown(content)
 
 
+def get_numbered_option(text: str) -> str | None:
+    """Return the number when the reply clearly names one numbered option."""
+    clean_text = text.strip().casefold()
+    for pattern in NUMBERED_OPTION_PATTERNS:
+        match = re.fullmatch(pattern, clean_text)
+        if match:
+            return match.group(1)
+    return None
+
+
+def text_refers_to_pending_options(text: str, options: list[dict]) -> bool:
+    """Tell a product search apart from a reply about the shown options."""
+    if get_numbered_option(text) is not None:
+        return True
+
+    clean_text = unicodedata.normalize("NFKD", text.casefold())
+    clean_text = "".join(
+        character for character in clean_text if not unicodedata.combining(character)
+    )
+    words = set(re.findall(r"\w+", clean_text))
+
+    if words & SELECTION_MARKERS:
+        return True
+
+    search_words = words - IGNORED_SELECTION_WORDS
+    for option in options:
+        product = option["product"]
+        option_text = f"{product['nombre']} {product['formato']}"
+        normalized_option_text = unicodedata.normalize(
+            "NFKD",
+            option_text.casefold(),
+        )
+        normalized_option_text = "".join(
+            character
+            for character in normalized_option_text
+            if not unicodedata.combining(character)
+        )
+        option_words = set(re.findall(r"\w+", normalized_option_text))
+        if search_words & option_words:
+            return True
+
+    return False
+
+
 def handle_selection(text: str) -> None:
     """Interpret a reply to the list of products and update the basket."""
     option_ids = tuple(
         option["option_id"] for option in st.session_state.pending_options
     )
     cache_key = (text.strip().casefold(), option_ids)
-    selection = st.session_state.selection_cache.get(cache_key)
+    option_number = get_numbered_option(text)
+    selection = None
+    if option_number is None:
+        selection = st.session_state.selection_cache.get(cache_key)
 
     if selection is None:
         st.session_state.processing_selection = True
-        with st.spinner("Entendiendo tu elección..."):
-            try:
+        try:
+            if option_number is not None:
+                # El número de una opción es inequívoco y se resuelve en Python.
                 selection = interpretar_seleccion(
-                    text,
+                    option_number,
                     st.session_state.pending_options,
                 )
-            except Exception as error:
-                st.session_state.processing_selection = False
-                st.error(f"No pude interpretar la selección: {error}")
-                st.stop()
+            else:
+                with st.spinner("Entendiendo tu elección..."):
+                    selection = interpretar_seleccion(
+                        text,
+                        st.session_state.pending_options,
+                    )
+        except Exception as error:
+            st.session_state.processing_selection = False
+            st.error(f"No pude interpretar la selección: {error}")
+            st.stop()
 
         st.session_state.processing_selection = False
         st.session_state.selection_cache[cache_key] = selection
@@ -242,7 +317,7 @@ def handle_selection(text: str) -> None:
             f"{product['precio']:.2f} €/unidad | {subtotal:.2f} €"
         )
 
-    response = "\n".join(response_lines)
+    response = "He añadido a tu cesta:\n\n" + "\n".join(response_lines)
     response += f"\n\n**Total cesta: {basket_total:.2f} €**"
     add_message("assistant", response)
     st.session_state.pending_options = []
@@ -287,10 +362,12 @@ def process_user_text(
     st.session_state.selected_subcategory = subcategory or None
     add_message("user", text)
 
-    if st.session_state.pending_options:
+    pending_options = st.session_state.pending_options
+    if pending_options and text_refers_to_pending_options(text, pending_options):
         handle_selection(text)
         return
 
+    st.session_state.pending_options = []
     handle_product_search(text)
 
 

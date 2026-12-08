@@ -57,7 +57,10 @@ class ProductoMercadona(BaseModel):
         if value is None or pd.isna(value) or value == "":
             return None
         if isinstance(value, str):
-            value = value.strip().replace("€", "").replace(",", ".").split()[0]
+            normalized_value = value.strip()
+            normalized_value = normalized_value.replace("€", "")
+            normalized_value = normalized_value.replace(",", ".")
+            value = normalized_value.split()[0]
         return float(value)
 
     @field_validator("numero_unidades_venta", mode="before")
@@ -66,7 +69,9 @@ class ProductoMercadona(BaseModel):
         if value is None or pd.isna(value) or value == "":
             return value
         if isinstance(value, str):
-            value = value.strip().replace(",", ".").split()[0]
+            normalized_value = value.strip()
+            normalized_value = normalized_value.replace(",", ".")
+            value = normalized_value.split()[0]
         number = float(value)
         if not number.is_integer():
             raise ValueError("debe ser un número entero")

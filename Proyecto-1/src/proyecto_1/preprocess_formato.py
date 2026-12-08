@@ -133,10 +133,14 @@ def extract_format_values(row: pd.Series) -> dict[str, Any]:
     # Recuento de unidades explícito. El primer recuento del formato es el
     # número de unidades principales del pack (p. ej. 3 botes, 20 bolsitas).
     count_matches = list(COUNT_RE.finditer(text))
-    pack_count = (
-        parse_number(count_matches[0].group("count")) if count_matches else None
-    )
-    is_pack = bool(pack_count is not None and pack_count > 1)
+    pack_count = None
+    if count_matches:
+        pack_count = parse_number(count_matches[0].group("count"))
+
+    is_pack = pack_count is not None and pack_count > 1
+    pack_multiplier = 1
+    if is_pack and pack_count is not None:
+        pack_multiplier = pack_count
 
     # Escurrido prevalece siempre sobre el contenido neto. En un pack, el
     # valor escurrido expresado para cada envase se multiplica por el recuento.
@@ -145,22 +149,24 @@ def extract_format_values(row: pd.Series) -> dict[str, Any]:
     if drained:
         amount = parse_number(drained.group("amount"))
         unit = drained.group("unit")
-        total_multiplier = pack_count if is_pack else 1
+        total_multiplier = pack_multiplier
     elif parenthetical:
         amount = parse_number(parenthetical.group("amount"))
         unit = parenthetical.group("unit")
         if is_pack and matches_parenthetical_total(row, amount, unit, pack_count):
             total_multiplier = 1
         else:
-            total_multiplier = pack_count if is_pack else 1
+            total_multiplier = pack_multiplier
     else:
         # En expresiones N x cantidad, la cantidad corresponde a cada unidad.
         multiplied = MULTIPLIED_AMOUNT_RE.search(text)
-        physical = multiplied or PHYSICAL_AMOUNT_RE.search(text)
+        physical = multiplied
+        if physical is None:
+            physical = PHYSICAL_AMOUNT_RE.search(text)
         if physical:
             amount = parse_number(physical.group("amount"))
             unit = physical.group("unit")
-            total_multiplier = pack_count if is_pack else 1
+            total_multiplier = pack_multiplier
         else:
             amount = None
             unit = None
@@ -173,10 +179,16 @@ def extract_format_values(row: pd.Series) -> dict[str, Any]:
     else:
         total_amount, measure = pd.NA, pd.NA
 
+    units_in_pack = pd.NA
+    subunits_per_item = pd.NA
+    if is_pack:
+        units_in_pack = pack_count
+        subunits_per_item = 1
+
     return {
         "es_pack": is_pack,
-        "numero_unidades_pack": pack_count if is_pack else pd.NA,
-        "numero_subunidades_pack_por_unidad": 1 if is_pack else pd.NA,
+        "numero_unidades_pack": units_in_pack,
+        "numero_subunidades_pack_por_unidad": subunits_per_item,
         "cantidad_producto": total_amount,
         "medida_producto": measure,
     }
@@ -203,11 +215,10 @@ def main() -> None:
             + ", ".join(sorted(collisions))
         )
 
-    parsed = pd.DataFrame(
-        [extract_format_values(row) for _, row in df.iterrows()],
-        index=df.index,
-        columns=OUTPUT_COLUMNS,
-    )
+    parsed_rows = []
+    for _, row in df.iterrows():
+        parsed_rows.append(extract_format_values(row))
+    parsed = pd.DataFrame(parsed_rows, index=df.index, columns=OUTPUT_COLUMNS)
     for column in (
         "numero_unidades_pack",
         "numero_subunidades_pack_por_unidad",

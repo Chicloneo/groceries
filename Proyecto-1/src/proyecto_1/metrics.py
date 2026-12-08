@@ -37,12 +37,12 @@ def _price_data(products: pd.DataFrame) -> pd.DataFrame:
 def average_price_by_category(products: pd.DataFrame) -> pd.DataFrame:
     """Calcula el precio medio por envase de cada categoría."""
     data = _price_data(products)
-    return (
-        data.groupby("categoria", as_index=False)["precio_unidad"]
-        .mean()
-        .round({"precio_unidad": 2})
-        .rename(columns={"precio_unidad": "precio_medio"})
-        .sort_values(["precio_medio", "categoria"], ignore_index=True)
+    averages = data.groupby("categoria", as_index=False)["precio_unidad"].mean()
+    averages = averages.round({"precio_unidad": 2})
+    averages = averages.rename(columns={"precio_unidad": "precio_medio"})
+    return averages.sort_values(
+        ["precio_medio", "categoria"],
+        ignore_index=True,
     )
 
 
@@ -69,8 +69,9 @@ def product_counts(products: pd.DataFrame) -> dict[str, list[dict[str, object]]]
     def leaders(counts: pd.DataFrame) -> list[dict[str, object]]:
         if counts.empty:
             return []
-        largest = counts["productos"].max()
-        return counts.loc[counts["productos"].eq(largest)].to_dict(orient="records")
+        largest_count = counts["productos"].max()
+        leaders = counts.loc[counts["productos"].eq(largest_count)]
+        return leaders.to_dict(orient="records")
 
     return {
         "categorias_con_mas_productos": leaders(category_counts),

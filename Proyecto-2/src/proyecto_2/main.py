@@ -24,10 +24,12 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.comando == "comprar":
-        result = app.invoke({
-            "peticion_usuario": args.peticion,
-            "codigo_postal": args.cp,
-        })
+        result = app.invoke(
+            {
+                "peticion_usuario": args.peticion,
+                "codigo_postal": args.cp,
+            }
+        )
         print(result["respuesta_final"])
         return 0
 

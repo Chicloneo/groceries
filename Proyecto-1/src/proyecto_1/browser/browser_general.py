@@ -195,7 +195,8 @@ def precio_normalizado(precio):
 def obtener_productos_subcategoria(
     page, cp, categoria, subcategoria, referencia=None, existentes=None
 ):
-    existentes = existentes if existentes is not None else set()
+    if existentes is None:
+        existentes = set()
     print(f"      Abriendo subcategoría: {subcategoria}", flush=True)
     page.get_by_role("button", name=subcategoria, exact=True).click()
     page.locator("[data-testid='product-cell']").first.wait_for(
@@ -239,7 +240,9 @@ def obtener_productos_subcategoria(
                 flush=True,
             )
             continue
-        candidatas = referencia.get(key, []) if referencia is not None else []
+        candidatas = []
+        if referencia is not None:
+            candidatas = referencia.get(key, [])
         ref = next(
             (
                 fila_ref

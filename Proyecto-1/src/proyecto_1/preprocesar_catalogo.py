@@ -15,7 +15,6 @@ from typing import Any
 
 import pandas as pd
 
-
 ROOT = Path(__file__).resolve().parents[2]
 INPUT = ROOT.parent / "catalogo_mercadona_cabo_palos.csv"
 OUTPUT = ROOT.parent / "catalogo_mercadona_cabo_palos_normalizado.csv"

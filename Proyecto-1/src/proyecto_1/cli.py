@@ -43,7 +43,9 @@ def main(argv: list[str] | None = None) -> int:
         "metricas": metrics,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 1 if not invalid.empty else 0
+    if not invalid.empty:
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

@@ -79,7 +79,15 @@ def load_cp_list() -> list[str]:
     df = pd.read_csv(CP_INPUT, dtype={"codigo_postal": "string"}, encoding="utf-8-sig")
     if "codigo_postal" not in df:
         raise ValueError(f"Falta la columna codigo_postal en {CP_INPUT}")
-    return list(dict.fromkeys(normalize_cp(cp) for cp in df["codigo_postal"].dropna()))
+
+    postal_codes = []
+    seen_codes = set()
+    for value in df["codigo_postal"].dropna():
+        postal_code = normalize_cp(value)
+        if postal_code not in seen_codes:
+            seen_codes.add(postal_code)
+            postal_codes.append(postal_code)
+    return postal_codes
 
 
 def load_reference() -> dict[tuple[str, str, str, str], list[dict[str, str]]]:

@@ -28,10 +28,12 @@ def validate_catalog(
         try:
             ProductoMercadona.model_validate(record)
         except PydanticValidationError as exc:
-            details = "; ".join(
-                f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
-                for error in exc.errors()
-            )
+            error_messages = []
+            for error in exc.errors():
+                location_parts = [str(part) for part in error["loc"]]
+                location = ".".join(location_parts)
+                error_messages.append(f"{location}: {error['msg']}")
+            details = "; ".join(error_messages)
             invalid_rows.append(
                 {
                     **record,

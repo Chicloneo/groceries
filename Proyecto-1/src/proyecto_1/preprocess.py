@@ -7,36 +7,33 @@ INPUT_PATH = Path(ROOT / "Data" / "Raw" / "catalogo_madrid_centro.csv")
 EXPORT_PATH = Path(ROOT / "Data" / "Clean" / "preprocesado_0_madrid_centro.csv")
 
 
-def main():
+def main() -> None:
     df = pd.read_csv(INPUT_PATH)
 
     # Precio total: lo que pago al comprar ese producto
-    df["precio"] = (
-        df["precio_unidad"]
-        .str.replace(",", ".")
-        .str.strip()
-        .str.removesuffix("€")
-        .str.strip()
-    )
+    total_price = df["precio_unidad"].str.replace(",", ".")
+    total_price = total_price.str.strip()
+    total_price = total_price.str.removesuffix("€")
+    df["precio"] = total_price.str.strip()
     df = df.drop("precio_unidad", axis=1)
 
     # Precio por kg, L, ud., ...
-    df["formato"] = df["formato_y_precio_por_kilo"].str.split("|").str[0].str.strip()
-    df["precio_por_"] = (
-        df["formato_y_precio_por_kilo"].str.split("|").str[1].str.strip()
-    )
+    format_parts = df["formato_y_precio_por_kilo"].str.split("|")
+    df["formato"] = format_parts.str[0].str.strip()
+    df["precio_por_"] = format_parts.str[1].str.strip()
     df = df.drop("formato_y_precio_por_kilo", axis=1)
 
-    df["unidades"] = df["precio_por_"].str.split("/").str[-1]
+    price_parts = df["precio_por_"].str.split("/")
+    df["unidades"] = price_parts.str[-1]
 
     # Renombramos algunos valores
     df.loc[df["unidades"] == "dz", "unidades"] = "docena"
     df.loc[df["unidades"] == "dc", "unidades"] = "docena"
     df.loc[df["unidades"] == "lv", "unidades"] = "lavado"
 
-    df["precio_por_"] = (
-        df["precio_por_"].str.split("€").str[0].str.strip().str.replace(",", ".")
-    )
+    price_values = df["precio_por_"].str.split("€").str[0]
+    price_values = price_values.str.strip()
+    df["precio_por_"] = price_values.str.replace(",", ".")
 
     # Dejamos las columnas del formato para el final
     columna_formato = df["formato"]

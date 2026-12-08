@@ -7,6 +7,11 @@ SUB_CATEGORIA = "Patatas fritas y snacks"
 PRODUCTO = "Patatas fritas onduladas Hacendado"
 
 
+def es_url_de_tienda(url: str) -> bool:
+    normalized_url = url.lower()
+    return "tienda.mercadona.es" in normalized_url or "telecompra" in normalized_url
+
+
 def introducir_CP(page, cp: str = CP):
     """Introducir código postal en la primera página de Mercadona"""
 
@@ -21,14 +26,12 @@ def introducir_CP(page, cp: str = CP):
     try:
         # IA, pero la idea la tengo clara
         page.wait_for_url(
-            lambda url: (
-                "tienda.mercadona.es" in url.lower() or "telecompra" in url.lower()
-            ),
+            es_url_de_tienda,
             wait_until="domcontentloaded",
             timeout=30000,
         )
-    except TimeoutError as te:
-        print(f"Error de conexión: {te}")
+    except TimeoutError as error:
+        print(f"Error de conexión: {error}")
 
     page = wait_images(page)
     print(f"Hemos entrado a la tienda de Mercadona: {page.url} con el CP: {cp}")

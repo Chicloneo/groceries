@@ -6,17 +6,17 @@ import logging
 from time import perf_counter
 from uuid import uuid4
 
+# Configura el proveedor predeterminado antes de importar módulos de Proyecto 2.
+from .config import get_provider_name
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from proyecto_2.compras.contracts import LLMError
 
-from .config import get_provider_name
-
 # Se importan los schemas aquí para conservar las importaciones existentes
 # desde ``proyecto_3.api``.
 from .request_context import get_request_id
-from .routers import analyze_router, health_router, selection_router
 from .schemas import (
     DEFAULT_POSTAL_CODE,
     AnalyzeRequest,
@@ -26,6 +26,7 @@ from .schemas import (
     SelectionBody,
     SelectionResponse,
 )
+from .routers import analyze_router, health_router, selection_router
 
 __all__ = [
     "app",
@@ -75,32 +76,34 @@ async def handle_invalid_request(
     request: Request,
     error: RequestValidationError,
 ) -> JSONResponse:
+    request_id = get_request_id(request)
     logger.warning(
         "invalid_request request_id=%s error_count=%d",
-        get_request_id(request),
+        request_id,
         len(error.errors()),
     )
     return JSONResponse(
         status_code=422,
         content={
             "error": "La petición contiene datos no válidos.",
-            "request_id": get_request_id(request),
+            "request_id": request_id,
         },
     )
 
 
 @app.exception_handler(LLMError)
 async def handle_ai_error(request: Request, error: LLMError) -> JSONResponse:
+    request_id = get_request_id(request)
     logger.error(
         "ai_provider_error request_id=%s error_type=%s",
-        get_request_id(request),
+        request_id,
         type(error).__name__,
     )
     return JSONResponse(
         status_code=503,
         content={
             "error": "El proveedor de IA no pudo procesar la petición.",
-            "request_id": get_request_id(request),
+            "request_id": request_id,
         },
     )
 
@@ -110,15 +113,16 @@ async def handle_missing_file(
     request: Request,
     error: FileNotFoundError,
 ) -> JSONResponse:
+    request_id = get_request_id(request)
     logger.error(
         "required_file_missing request_id=%s",
-        get_request_id(request),
+        request_id,
     )
     return JSONResponse(
         status_code=503,
         content={
             "error": "Falta un archivo necesario para procesar la petición.",
-            "request_id": get_request_id(request),
+            "request_id": request_id,
         },
     )
 
@@ -128,15 +132,16 @@ async def handle_unexpected_error(
     request: Request,
     error: Exception,
 ) -> JSONResponse:
+    request_id = get_request_id(request)
     logger.exception(
         "unexpected_error request_id=%s",
-        get_request_id(request),
+        request_id,
     )
     return JSONResponse(
         status_code=500,
         content={
             "error": "No se pudo procesar la petición.",
-            "request_id": get_request_id(request),
+            "request_id": request_id,
         },
     )
 

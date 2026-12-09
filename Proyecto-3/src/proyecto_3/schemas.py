@@ -8,6 +8,7 @@ from proyecto_2.compras.contracts import Producto, ProductOption, ProductSelecti
 from pydantic import BaseModel, Field, field_validator
 
 DEFAULT_POSTAL_CODE = "28012"
+POSTAL_CODE_PATTERN = r"^\d{5}$"
 
 
 class AnalyzeRequest(BaseModel):
@@ -16,7 +17,7 @@ class AnalyzeRequest(BaseModel):
     text: str = Field(min_length=1)
     postal_code: str | None = Field(
         default=DEFAULT_POSTAL_CODE,
-        pattern=r"^\d{5}$",
+        pattern=POSTAL_CODE_PATTERN,
     )
     category: str | None = None
     subcategory: str | None = None

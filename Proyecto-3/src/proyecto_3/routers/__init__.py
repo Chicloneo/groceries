@@ -1,6 +1,5 @@
 """Routers HTTP del API."""
 
-from .. import config as _config
 from .analyze import router as analyze_router
 from .health import router as health_router
 from .selection import router as selection_router

@@ -15,9 +15,11 @@ router = APIRouter(tags=["selection"])
 @router.post("/selection", response_model=SelectionResponse)
 def select_options(payload: SelectionBody, request: Request) -> SelectionResponse:
     """Resuelve la elección del usuario entre opciones de ``/analyze``."""
-    options = [
-        option.model_dump(mode="json", by_alias=True) for option in payload.options
-    ]
+    options = []
+    for option in payload.options:
+        option_data = option.model_dump(mode="json", by_alias=True)
+        options.append(option_data)
+
     selection: GraphSelectionRequest = interpretar_seleccion(payload.text, options)
 
     return SelectionResponse(

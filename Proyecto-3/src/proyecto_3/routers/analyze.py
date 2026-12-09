@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
-from proyecto_2.compras.graph import app as shopping_graph
 
 from ..config import get_provider_name
+from proyecto_2.compras.graph import app as shopping_graph
+
 from ..request_context import get_request_id
 from ..schemas import AnalyzeRequest, AnalyzeResponse, CatalogSearchResult
 
@@ -22,10 +23,12 @@ def analyze(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
         "subcategoria_seleccionada": payload.subcategory,
     }
     graph_result = shopping_graph.invoke(graph_input)
-    search_results = [
-        CatalogSearchResult.model_validate(result)
-        for result in graph_result.get("productos_encontrados", [])
-    ]
+    products_found = graph_result.get("productos_encontrados", [])
+    search_results: list[CatalogSearchResult] = []
+
+    for product_result in products_found:
+        search_result = CatalogSearchResult.model_validate(product_result)
+        search_results.append(search_result)
 
     return AnalyzeResponse(
         request_id=get_request_id(request),

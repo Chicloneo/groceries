@@ -33,14 +33,27 @@ def health(request: Request) -> HealthResponse:
     else:
         provider_status = "unsupported"
 
+    catalog_status = "missing"
+    if catalog_exists:
+        catalog_status = "ok"
+
+    model_status = "missing"
+    if model_exists:
+        model_status = "ok"
+
     checks = {
-        "catalog": "ok" if catalog_exists else "missing",
-        "model": "ok" if model_exists else "missing",
+        "catalog": catalog_status,
+        "model": model_status,
         "provider": provider_status,
     }
+
     valid_statuses = {"ok", "mock", "configured"}
     all_checks_pass = all(value in valid_statuses for value in checks.values())
-    status: Literal["ok", "degraded"] = "ok" if all_checks_pass else "degraded"
+
+    if all_checks_pass:
+        status: Literal["ok", "degraded"] = "ok"
+    else:
+        status = "degraded"
 
     return HealthResponse(
         request_id=get_request_id(request),

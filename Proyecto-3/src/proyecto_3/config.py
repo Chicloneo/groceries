@@ -1,18 +1,18 @@
 """Valores predeterminados de configuración del servicio.
 
-Al importar este módulo, se configura un proveedor local por defecto y el
-formato básico de los logs. Así la API también puede arrancar sin claves de IA.
+Al importar este módulo, se configura Groq como proveedor predeterminado y el
+formato básico de los logs.
 """
 
 import logging
 import os
 
-DEFAULT_AI_PROVIDER = "mock"
+DEFAULT_AI_PROVIDER = "groq"
 DEFAULT_LOG_LEVEL = "INFO"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 
-# El API debe funcionar sin claves en local y en CI. Una variable de entorno
-# explícita sigue permitiendo activar Groq.
+# Groq es el proveedor normal de Proyecto 3. Para trabajar sin credenciales,
+# se puede elegir explícitamente ``AI_PROVIDER=mock`` en el entorno.
 os.environ.setdefault("AI_PROVIDER", DEFAULT_AI_PROVIDER)
 
 logging.basicConfig(

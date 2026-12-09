@@ -1,11 +1,10 @@
-import re
-import unicodedata
+from decimal import Decimal
 from pathlib import Path
 
 import streamlit as st
 from proyecto_2.clasificador.taxonomia import cargar_mapa_categoria_subcategoria
-from proyecto_2.compras.graph import app as shopping_graph
-from proyecto_2.compras.selection import interpretar_seleccion, sumar_cesta
+
+from gateway import ApiGatewayError, resolve_selection, search_products
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 LOGO_PATH = PROJECT_DIR / "frontend" / "assets" / "groceries-ai-logo.svg"
@@ -17,26 +16,6 @@ EXAMPLES = [
     "Aceite de oliva virgen extra Hacendado 1 litro",
     "Huevos frescos 12 unidades",
 ]
-
-NUMBERED_OPTION_PATTERNS = (
-    r"(\d+)",
-    r"(?:quiero\s+)?(?:la\s+)?opci[oó]n\s+(?:n[uú]mero\s+)?(\d+)",
-    r"(?:elijo|escojo|selecciono)\s+(?:la\s+)?opci[oó]n\s+(\d+)",
-    r"me\s+quedo\s+con\s+(?:la\s+)?opci[oó]n\s+(\d+)",
-)
-SELECTION_MARKERS = {
-    "barata",
-    "barato",
-    "elige",
-    "elijo",
-    "escojo",
-    "formato",
-    "opcion",
-    "precio",
-    "selecciono",
-}
-IGNORED_SELECTION_WORDS = {"con", "de", "el", "la", "me", "por", "quiero"}
-
 
 st.set_page_config(
     page_title="groceries.ai",
@@ -135,6 +114,21 @@ def remove_basket_unit(option_id: str) -> None:
     st.session_state.basket[option_id] = current_quantity - 1
 
 
+def calculate_basket_total(
+    basket: dict[str, int],
+    options_by_id: dict[str, dict],
+) -> Decimal:
+    """Calculate the estimated total using the selected products and quantities."""
+    total = Decimal("0")
+
+    for option_id, quantity in basket.items():
+        product = options_by_id[option_id]["product"]
+        unit_price = Decimal(str(product["precio"]))
+        total += unit_price * quantity
+
+    return total
+
+
 def show_basket() -> None:
     """Render product quantities and the estimated total in the sidebar."""
     basket = st.session_state.basket
@@ -204,7 +198,7 @@ def show_basket() -> None:
 
             st.caption(f"Subtotal · {subtotal:.2f} €")
 
-    basket_total = sumar_cesta(
+    basket_total = calculate_basket_total(
         basket,
         st.session_state.options_by_id,
     )
@@ -313,79 +307,25 @@ def add_message(role: str, content: str) -> None:
         st.markdown(content)
 
 
-def get_numbered_option(text: str) -> str | None:
-    """Return the number when the reply clearly names one numbered option."""
-    clean_text = text.strip().casefold()
-    for pattern in NUMBERED_OPTION_PATTERNS:
-        match = re.fullmatch(pattern, clean_text)
-        if match:
-            return match.group(1)
-    return None
-
-
-def text_refers_to_pending_options(text: str, options: list[dict]) -> bool:
-    """Tell a product search apart from a reply about the shown options."""
-    if get_numbered_option(text) is not None:
-        return True
-
-    clean_text = unicodedata.normalize("NFKD", text.casefold())
-    clean_text = "".join(
-        character for character in clean_text if not unicodedata.combining(character)
-    )
-    words = set(re.findall(r"\w+", clean_text))
-
-    if words & SELECTION_MARKERS:
-        return True
-
-    search_words = words - IGNORED_SELECTION_WORDS
-    for option in options:
-        product = option["product"]
-        option_text = f"{product['nombre']} {product['formato']}"
-        normalized_option_text = unicodedata.normalize(
-            "NFKD",
-            option_text.casefold(),
-        )
-        normalized_option_text = "".join(
-            character
-            for character in normalized_option_text
-            if not unicodedata.combining(character)
-        )
-        option_words = set(re.findall(r"\w+", normalized_option_text))
-        if search_words & option_words:
-            return True
-
-    return False
-
-
 def handle_selection(text: str) -> None:
     """Interpret a reply to the list of products and update the basket."""
     option_ids = tuple(
         option["option_id"] for option in st.session_state.pending_options
     )
     cache_key = (text.strip().casefold(), option_ids)
-    option_number = get_numbered_option(text)
-    selection = None
-    if option_number is None:
-        selection = st.session_state.selection_cache.get(cache_key)
+    selection = st.session_state.selection_cache.get(cache_key)
 
     if selection is None:
         st.session_state.processing_selection = True
         try:
-            if option_number is not None:
-                # El número de una opción es inequívoco y se resuelve en Python.
-                selection = interpretar_seleccion(
-                    option_number,
+            with st.spinner("Entendiendo tu elección..."):
+                selection = resolve_selection(
+                    text,
                     st.session_state.pending_options,
                 )
-            else:
-                with st.spinner("Entendiendo tu elección..."):
-                    selection = interpretar_seleccion(
-                        text,
-                        st.session_state.pending_options,
-                    )
-        except Exception as error:
+        except ApiGatewayError as error:
             st.session_state.processing_selection = False
-            st.error(f"No pude interpretar la selección: {error}")
+            st.error(f"No pude enviar la selección al backend: {error}")
             st.stop()
 
         st.session_state.processing_selection = False
@@ -410,7 +350,7 @@ def handle_selection(text: str) -> None:
         )
         st.session_state.options_by_id[selected_item.option_id] = option
 
-    basket_total = sumar_cesta(
+    basket_total = calculate_basket_total(
         st.session_state.basket,
         st.session_state.options_by_id,
     )
@@ -438,44 +378,50 @@ def handle_product_search(text: str) -> None:
     """Search the catalog and store the results for the next turn."""
     with st.spinner("Buscando opciones para ti..."):
         try:
-            result = shopping_graph.invoke(
-                {
-                    "peticion_usuario": text,
-                    "codigo_postal": POSTAL_CODE,
-                    "categoria_seleccionada": st.session_state.selected_category,
-                    "subcategoria_seleccionada": st.session_state.selected_subcategory,
-                }
+            result = search_products(
+                text=text,
+                postal_code=POSTAL_CODE,
+                category=st.session_state.selected_category,
+                subcategory=st.session_state.selected_subcategory,
             )
-            response = result["respuesta_final"]
-            add_message("assistant", response)
+            add_message("assistant", result.answer)
 
             options = []
-            for search_result in result.get("productos_encontrados", []):
-                options.extend(search_result.get("options", []))
+            for search_result in result.results:
+                for option in search_result.options:
+                    option_data = option.model_dump(mode="json", by_alias=True)
+                    options.append(option_data)
 
             st.session_state.pending_options = options
             st.session_state.selected_option = None
-        except Exception as error:
+        except ApiGatewayError as error:
             st.error(f"No pude procesar la petición: {error}")
             st.session_state.messages.pop()
 
 
-def process_user_text(
+def process_product_search(
     text: str,
     category: str | None = None,
     subcategory: str | None = None,
 ) -> None:
-    """Add the user's message and route it to selection or catalog search."""
+    """Add the user's search and send it to the catalog API."""
     st.session_state.selected_category = category or None
     st.session_state.selected_subcategory = subcategory or None
     add_message("user", text)
+    st.session_state.pending_options = []
+    handle_product_search(text)
 
-    pending_options = st.session_state.pending_options
-    if pending_options and text_refers_to_pending_options(text, pending_options):
+
+def process_chat_text(text: str) -> None:
+    """Use chat messages to select when options are waiting, or search otherwise."""
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
+    add_message("user", text)
+
+    if st.session_state.pending_options:
         handle_selection(text)
         return
 
-    st.session_state.pending_options = []
     handle_product_search(text)
 
 
@@ -494,7 +440,7 @@ product_text, selected_category, selected_subcategory, search_submitted = (
 )
 
 chat_placeholder = (
-    "Escribe el número de la opción que prefieres"
+    "Describe la opción que prefieres y la cantidad"
     if st.session_state.pending_options
     else "¿Qué necesitas para tu compra?"
 )
@@ -506,16 +452,16 @@ chat_text = st.chat_input(
 pending_text = st.session_state.pending_text
 if pending_text:
     st.session_state.pending_text = None
-    process_user_text(pending_text)
+    process_product_search(pending_text)
 elif search_submitted:
     clean_product_text = product_text.strip()
     if not clean_product_text:
         st.warning("Escribe el producto que quieres buscar.")
     else:
-        process_user_text(
+        process_product_search(
             clean_product_text,
             selected_category,
             selected_subcategory,
         )
 elif chat_text:
-    process_user_text(chat_text)
+    process_chat_text(chat_text)

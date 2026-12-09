@@ -20,7 +20,11 @@ def select_options(payload: SelectionBody, request: Request) -> SelectionRespons
         option_data = option.model_dump(mode="json", by_alias=True)
         options.append(option_data)
 
-    selection: GraphSelectionRequest = interpretar_seleccion(payload.text, options)
+    selection: GraphSelectionRequest = interpretar_seleccion(
+        payload.text,
+        options,
+        usar_ia_siempre=True,
+    )
 
     return SelectionResponse(
         request_id=get_request_id(request),

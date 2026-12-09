@@ -153,18 +153,6 @@ def search(
     if not response.products:
         return []
 
-    if response.cp is None:
-        return [
-            {
-                "request_product": product.model_dump(mode="json"),
-                "status": "needs_postal_code",
-                "match_count": 0,
-                "clarification_question": "¿Cuál es tu código postal de cinco dígitos?",
-                "options": [],
-            }
-            for product in response.products
-        ]
-
     frame = _load_catalog(catalog_path)
     results: list[dict[str, Any]] = []
 

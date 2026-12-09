@@ -27,14 +27,12 @@ class ApiGatewayError(Exception):
 
 def search_products(
     text: str,
-    postal_code: str | None,
     category: str | None,
     subcategory: str | None,
 ) -> AnalyzeResponse:
     """Send a product search to ``/analyze`` and validate the response."""
     request_data = AnalyzeRequest(
         text=text,
-        postal_code=postal_code,
         category=category,
         subcategory=subcategory,
     )

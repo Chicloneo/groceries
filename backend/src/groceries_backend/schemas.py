@@ -4,21 +4,17 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from .shopping.contracts import Producto, ProductOption, ProductSelection
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-DEFAULT_POSTAL_CODE = "28012"
-POSTAL_CODE_PATTERN = r"^\d{5}$"
+from .shopping.contracts import Producto, ProductOption, ProductSelection
 
 
 class AnalyzeRequest(BaseModel):
     """Petición de búsqueda que recibe el API desde Streamlit."""
 
+    model_config = ConfigDict(extra="forbid")
+
     text: str = Field(min_length=1)
-    postal_code: str | None = Field(
-        default=DEFAULT_POSTAL_CODE,
-        pattern=POSTAL_CODE_PATTERN,
-    )
     category: str | None = None
     subcategory: str | None = None
 
@@ -35,7 +31,6 @@ class CatalogSearchResult(BaseModel):
 
     request_product: Producto
     status: Literal[
-        "needs_postal_code",
         "needs_clarification",
         "no_matches",
         "options",

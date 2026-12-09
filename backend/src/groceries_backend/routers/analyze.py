@@ -18,7 +18,6 @@ def analyze(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
     """Ejecuta el grafo de compra y devuelve los resultados del catálogo."""
     graph_input = {
         "peticion_usuario": payload.text,
-        "codigo_postal": payload.postal_code,
         "categoria_seleccionada": payload.category,
         "subcategoria_seleccionada": payload.subcategory,
     }

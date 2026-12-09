@@ -87,12 +87,8 @@ class Producto(BaseModel):
 
 
 class _ShoppingRequestPayload(BaseModel):
-    """JSON de extracción antes de que Python adjunte el texto original."""
+    """JSON de productos extraídos antes de adjuntar el texto original."""
 
-    cp: str | None = Field(
-        pattern=r"^\d{5}$",
-        description="Código postal de cinco dígitos si se indicó; null si falta.",
-    )
     products: list[Producto]
 
 
@@ -100,7 +96,7 @@ class ShoppingRequest(BaseModel):
     """Solicitud validada que recibe el backend de búsqueda."""
 
     request: str
-    cp: str | None = Field(pattern=r"^\d{5}$")
+    cp: str = Field(pattern=r"^\d{5}$")
     products: list[Producto]
 
 
@@ -109,7 +105,6 @@ class CatalogProduct(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    cp: str = Field(pattern=r"^\d{5}$")
     categoria: str
     subcategoria: str
     nombre: str

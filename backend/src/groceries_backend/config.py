@@ -10,6 +10,7 @@ import os
 DEFAULT_AI_PROVIDER = "groq"
 DEFAULT_LOG_LEVEL = "INFO"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+CATALOG_POSTAL_CODE = "28012"
 
 # Groq es el proveedor normal de Proyecto 3. Para trabajar sin credenciales,
 # se puede elegir explícitamente ``AI_PROVIDER=mock`` en el entorno.

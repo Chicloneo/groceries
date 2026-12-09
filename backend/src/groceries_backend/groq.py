@@ -53,7 +53,7 @@ def _structured_chat(
 def _normalize_shopping_payload(data: object) -> dict:
     """Acepta la forma singular que algunos modelos devuelven."""
     if not isinstance(data, dict):
-        return {"cp": None, "products": []}
+        return {"products": []}
 
     products = data.get("products")
     if not isinstance(products, list):
@@ -108,10 +108,7 @@ def _normalize_shopping_payload(data: object) -> dict:
             }
         )
 
-    cp = data.get("cp")
-    if not isinstance(cp, str):
-        cp = None
-    return {"cp": cp, "products": normalized_products}
+    return {"products": normalized_products}
 
 
 def _status(exc: Exception) -> int | None:

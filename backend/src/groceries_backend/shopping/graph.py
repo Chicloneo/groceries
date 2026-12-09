@@ -17,7 +17,6 @@ class Estado(TypedDict, total=False):
     # Se crea al invocar app desde el frontend o el resto de entradas del proyecto.
 
     peticion_usuario: str
-    codigo_postal: str | None
     categoria_seleccionada: str | None
     subcategoria_seleccionada: str | None
     peticion_estructurada: ShoppingRequest
@@ -27,7 +26,7 @@ class Estado(TypedDict, total=False):
 
 def entender_peticion(estado: Estado) -> dict:
 
-    peticion = parse_request(estado["peticion_usuario"], cp=estado.get("codigo_postal"))
+    peticion = parse_request(estado["peticion_usuario"])
     categoria = estado.get("categoria_seleccionada")
     subcategoria = estado.get("subcategoria_seleccionada")
 
@@ -41,10 +40,7 @@ def entender_peticion(estado: Estado) -> dict:
             productos.append(producto_actualizado)
         peticion = peticion.model_copy(update={"products": productos})
 
-    return {
-        "peticion_estructurada": peticion,
-        "codigo_postal": peticion.cp,
-    }
+    return {"peticion_estructurada": peticion}
 
 
 def buscar_productos(estado: Estado) -> dict:
@@ -68,7 +64,7 @@ def generar_respuesta(productos: list[dict[str, Any]]) -> str:
         lines.append(f"Producto pedido: {pedido['original_text']}")
 
         status = resultado["status"]
-        if status in {"needs_postal_code", "needs_clarification"}:
+        if status == "needs_clarification":
             lines.append(resultado["clarification_question"])
         elif status == "no_matches":
             lines.append("No encontré coincidencias en el catálogo.")

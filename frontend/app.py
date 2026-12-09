@@ -15,8 +15,6 @@ ASSETS_DIR = FRONTEND_DIR / "assets"
 LOGO_PATH = ASSETS_DIR / "groceries-ai-logo.svg"
 USER_AVATAR_PATH = ASSETS_DIR / "bobbyboy.png"
 ASSISTANT_AVATAR_PATH = ASSETS_DIR / "bag.png"
-POSTAL_CODE = "28012"
-
 EXAMPLES = [
     "Leche semidesnatada Hacendado 1 litro",
     "Aceite de oliva virgen extra Hacendado 1 litro",
@@ -402,7 +400,6 @@ def handle_product_search(text: str) -> None:
         try:
             result = search_products(
                 text=text,
-                postal_code=POSTAL_CODE,
                 category=st.session_state.selected_category,
                 subcategory=st.session_state.selected_subcategory,
             )

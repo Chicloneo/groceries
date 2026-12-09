@@ -7,6 +7,7 @@ from typing import Sequence
 
 from ..ai_client import structured_chat
 from ..classifier.classifier import ProductClassifier
+from ..config import CATALOG_POSTAL_CODE
 from ..groq import _call_with_retries
 from .contracts import LLMError, Producto, ShoppingRequest, _ShoppingRequestPayload
 
@@ -14,7 +15,6 @@ SYSTEM_PROMPT = """\
 Devuelve exactamente este JSON para una sola frase de compra:
 
 {
-  "cp": null,
   "products": [
     {
       "original_text": "Leche semidesnatada Hacendado 1 litro",
@@ -29,8 +29,10 @@ Devuelve exactamente este JSON para una sola frase de compra:
   ]
 }
 
-Usa solo "cp" y "products" en la raíz.
+Usa solo "products" en la raíz.
 Usa solo "product" no está permitido.
+Ignora cualquier código postal incluido en el texto. No lo extraigas ni lo
+incluyas en los datos del producto.
 Usa requested_unit: "g", "kg", "ml", "L", "ud", "docena" o "pack".
 Usa null si falta una cantidad o unidad.
 No inventes nombres oficiales, formatos, precios, disponibilidad ni totales.
@@ -59,7 +61,7 @@ def _normalizar_lista(valores: Sequence[str]) -> list[str]:
 def _clean_payload(payload: _ShoppingRequestPayload) -> _ShoppingRequestPayload:
     """Limpia la extracción y clasifica cada fragmento de producto con Python."""
     if not payload.products:
-        return _ShoppingRequestPayload(cp=payload.cp, products=[])
+        return _ShoppingRequestPayload(products=[])
 
     # Se conserva la instrucción exacta correspondiente a cada producto como
     # entrada del clasificador; así, una lista con varios productos se predice
@@ -82,7 +84,7 @@ def _clean_payload(payload: _ShoppingRequestPayload) -> _ShoppingRequestPayload:
         values["categoria"] = prediction.categoria
         values["subcategoria"] = prediction.subcategoria
         products.append(Producto.model_validate(values))
-    return _ShoppingRequestPayload(cp=payload.cp, products=products)
+    return _ShoppingRequestPayload(products=products)
 
 
 @lru_cache(maxsize=512)
@@ -99,21 +101,20 @@ def _cached_parse(text: str) -> _ShoppingRequestPayload:
     return _clean_payload(raw)
 
 
-def parse_request(text: str, cp: str | None = None) -> ShoppingRequest:
-    """Extrae productos, cantidades y CP del texto en lenguaje natural.
-
-    ``cp`` permite pasar el CP que la aplicación ya guardó en la sesión. Si se
-    proporciona, prevalece sobre el que se haya escrito en el mensaje.
-    """
+def parse_request(text: str) -> ShoppingRequest:
+    """Extrae productos y cantidades usando el CP fijo del catálogo."""
     normalized = " ".join(text.split())
     if not normalized:
-        return ShoppingRequest(request=text, cp=cp, products=[])
+        return ShoppingRequest(
+            request=text,
+            cp=CATALOG_POSTAL_CODE,
+            products=[],
+        )
 
-    # Conserva el mensaje tal como lo escribió la persona para poder rastrear
-    # cómo se interpretó. El CP de sesión evita pedirlo en cada consulta.
+    # Conserva el texto original para rastrear cómo se interpretó la petición.
     payload = _cached_parse(normalized).model_copy(deep=True)
     return ShoppingRequest(
         request=text,
-        cp=cp if cp is not None else payload.cp,
+        cp=CATALOG_POSTAL_CODE,
         products=payload.products,
     )

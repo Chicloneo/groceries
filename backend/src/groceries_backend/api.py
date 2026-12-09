@@ -17,7 +17,6 @@ from .shopping.contracts import LLMError
 # Se importan los schemas aquí para facilitar su uso desde el módulo de API.
 from .request_context import get_request_id
 from .schemas import (
-    DEFAULT_POSTAL_CODE,
     AnalyzeRequest,
     AnalyzeResponse,
     CatalogSearchResult,
@@ -34,7 +33,6 @@ from .routers import (
 
 __all__ = [
     "app",
-    "DEFAULT_POSTAL_CODE",
     "AnalyzeRequest",
     "AnalyzeResponse",
     "CatalogSearchResult",

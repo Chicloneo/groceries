@@ -17,15 +17,10 @@ ResponseT = TypeVar("ResponseT", bound=BaseModel)
 def _mock_shopping_request(text: str, response_model: type[ResponseT]) -> ResponseT:
     from .shopping.contracts import Producto, _ShoppingRequestPayload
 
-    cp_match = re.search(r"\b\d{5}\b", text)
-    cp = cp_match.group(0) if cp_match else None
-
     if text.strip().casefold() in {"", "nada", "ninguno"}:
-        return _ShoppingRequestPayload(cp=cp, products=[])
+        return _ShoppingRequestPayload(products=[])
 
     original_text = text.strip()
-    if cp:
-        original_text = re.sub(r"\b\d{5}\b", "", original_text).strip()
     product = Producto(
         original_text=original_text,
         pseudo_name=original_text,
@@ -36,7 +31,7 @@ def _mock_shopping_request(text: str, response_model: type[ResponseT]) -> Respon
         categoria=None,
         subcategoria=None,
     )
-    return _ShoppingRequestPayload(cp=cp, products=[product])
+    return _ShoppingRequestPayload(products=[product])
 
 
 def _mock_selection(text: str, response_model: type[ResponseT]) -> ResponseT:

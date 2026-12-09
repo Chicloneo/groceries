@@ -6,10 +6,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-DEFAULT_POSTAL_CODE = "28012"
-POSTAL_CODE_PATTERN = r"^\d{5}$"
-
-
 class ProductIntent(BaseModel):
     """Product details returned by the API for a shopping request."""
 
@@ -28,7 +24,6 @@ class CatalogProduct(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    cp: str
     categoria: str
     subcategoria: str
     nombre: str
@@ -61,10 +56,6 @@ class AnalyzeRequest(BaseModel):
     """Product search request sent to ``/analyze``."""
 
     text: str = Field(min_length=1)
-    postal_code: str | None = Field(
-        default=DEFAULT_POSTAL_CODE,
-        pattern=POSTAL_CODE_PATTERN,
-    )
     category: str | None = None
     subcategory: str | None = None
 
@@ -81,7 +72,6 @@ class CatalogSearchResult(BaseModel):
 
     request_product: ProductIntent
     status: Literal[
-        "needs_postal_code",
         "needs_clarification",
         "no_matches",
         "options",

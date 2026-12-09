@@ -89,7 +89,7 @@ def _get_api_url() -> str:
     """Read the API URL from the environment or Streamlit secrets."""
     environment_url = os.getenv(API_URL_ENVIRONMENT_VARIABLE, "").strip()
     if environment_url:
-        return environment_url
+        return _add_http_scheme(environment_url)
 
     try:
         secret_url = st.secrets.get(API_URL_ENVIRONMENT_VARIABLE)
@@ -97,8 +97,15 @@ def _get_api_url() -> str:
         secret_url = None
 
     if isinstance(secret_url, str) and secret_url.strip():
-        return secret_url.strip()
+        return _add_http_scheme(secret_url.strip())
     return DEFAULT_API_URL
+
+
+def _add_http_scheme(api_address: str) -> str:
+    """Allow Render's internal ``host:port`` address as well as a full URL."""
+    if "://" in api_address:
+        return api_address
+    return f"http://{api_address}"
 
 
 def _send_request(

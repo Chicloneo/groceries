@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 import joblib
 import pandas as pd
@@ -38,6 +38,11 @@ class ProductClassifier:
     metrics: dict[str, float | int] = field(default_factory=dict)
     trained_at: str = ""
     C: float = 10.0
+    random_state: int | None = None
+    test_size: float | None = None
+    source_dataset: str | None = None
+    source_dataset_sha256: str | None = None
+    training_only_subcategories: list[str] = field(default_factory=list)
 
     def predict(
         self,
@@ -73,8 +78,30 @@ class ProductClassifier:
             }
         )
 
+    def save(self, path: str | Path = DEFAULT_MODEL_PATH) -> Path:
+        """Guarda los clasificadores y sus parámetros de entrenamiento."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(
+            {
+                "format_version": 1,
+                "category_model": self.category_model,
+                "subcategory_model": self.subcategory_model,
+                "metrics": self.metrics,
+                "trained_at": self.trained_at,
+                "C": self.C,
+                "random_state": self.random_state,
+                "test_size": self.test_size,
+                "source_dataset": self.source_dataset,
+                "source_dataset_sha256": self.source_dataset_sha256,
+                "training_only_subcategories": self.training_only_subcategories,
+            },
+            path,
+        )
+        return path
+
     @classmethod
-    def load(cls, path: str | Path = DEFAULT_MODEL_PATH) -> "ProductClassifier":
+    def load(cls, path: str | Path = DEFAULT_MODEL_PATH) -> ProductClassifier:
         path = Path(path)
         if not path.exists():
             raise FileNotFoundError(f"No existe el modelo: {path}")
@@ -90,4 +117,11 @@ class ProductClassifier:
             metrics=payload.get("metrics", {}),
             trained_at=payload.get("trained_at", ""),
             C=payload.get("C", 10.0),
+            random_state=payload.get("random_state"),
+            test_size=payload.get("test_size"),
+            source_dataset=payload.get("source_dataset"),
+            source_dataset_sha256=payload.get("source_dataset_sha256"),
+            training_only_subcategories=payload.get(
+                "training_only_subcategories", []
+            ),
         )

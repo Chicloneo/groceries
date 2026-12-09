@@ -1,0 +1,4 @@
+# Install from this directory. pyproject.toml and uv.lock remain authoritative.
+-e .
+scikit-learn==1.9.1
+pytest>=8.0,<10.0

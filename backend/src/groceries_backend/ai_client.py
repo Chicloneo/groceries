@@ -37,8 +37,11 @@ def _mock_shopping_request(text: str, response_model: type[ResponseT]) -> Respon
 def _mock_selection(text: str, response_model: type[ResponseT]) -> ResponseT:
     from .shopping.contracts import ProductSelection, SelectionRequest
 
-    match = re.search(r"Respuesta del usuario:\s*(.+)", text, re.DOTALL)
-    answer = match.group(1).strip() if match else text.strip()
+    answer_text = text
+    if "Respuesta del usuario:" in text:
+        answer_text = text.split("Respuesta del usuario:", 1)[1]
+    answer_text = answer_text.split("\n\nIndicación inequívoca:", 1)[0]
+    answer = answer_text.strip()
 
     try:
         options_text = text.split("Opciones disponibles:\n", 1)[1]

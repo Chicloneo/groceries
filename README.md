@@ -1,77 +1,128 @@
 # groceries.ai
 
-Asistente de compra con una interfaz Streamlit y una API FastAPI independiente.
-El frontend consume la API por HTTP; solo el backend contiene Groq, el catálogo
-y el clasificador.
+Asistente para preparar una compra mediante lenguaje natural. La aplicación combina una interfaz web, una API, un clasificador de productos entrenado con scikit-learn, una búsqueda determinista y un proveedor de IA para interpretar peticiones y selecciones.
 
-## Estructura
+## Aplicación
+
+La interfaz web está disponible en [groceries.ai en Render](https://groceries-frontend-jj0d.onrender.com). El frontend Streamlit consume el backend FastAPI mediante HTTP.
+
+El usuario describe lo que necesita, consulta las opciones encontradas en el catálogo, selecciona productos y cantidades, y obtiene el total estimado de la cesta. El backend también publica una API documentada con OpenAPI en `/docs`.
+
+## Cómo funciona
+
+1. El frontend obtiene la taxonomía de productos desde la API y envía la petición a `POST /analyze`.
+2. El proveedor de IA estructura la petición. El clasificador local de scikit-learn aporta categorías y subcategorías.
+3. La búsqueda Python compara la petición con el catálogo y devuelve opciones con sus datos y precios.
+4. El usuario elige productos y cantidades. `POST /selection` interpreta la selección y el frontend actualiza la cesta y el total.
+
+La IA interpreta texto; el catálogo y el código de la aplicación aportan los nombres, formatos, precios, resultados de búsqueda y cálculos. Los precios corresponden a los datos almacenados en el catálogo y no se consultan en tiempo real.
+
+## Arquitectura
 
 ```text
-frontend/
-  app.py                 Interfaz Streamlit
-  gateway.py             Cliente HTTP de la API
-  api_models.py          Contratos HTTP del frontend
-  requirements.txt       Dependencias de Streamlit
-  assets/                Imágenes que usa la interfaz
-backend/
-  pyproject.toml          Dependencias y configuración de FastAPI
-  src/groceries_backend/ API y lógica de compra
-  data/catalog.csv       Catálogo activo de Madrid Centro
-  models/                Clasificador entrenado y sus metadatos
-.streamlit/config.toml   Tema de Streamlit
-render.yaml              Blueprint con los dos servicios de Render
+.
+├── backend/
+│   ├── data/catalog.csv                 Catálogo de productos
+│   ├── models/                          Clasificador y manifiesto de entrenamiento
+│   ├── src/groceries_backend/
+│   │   ├── api.py                       Aplicación FastAPI
+│   │   ├── routers/                     Rutas de salud, taxonomía y compra
+│   │   ├── classifier/                  Carga, inferencia y entrenamiento
+│   │   ├── shopping/                    Interpretación, búsqueda y selección
+│   │   ├── ai_client.py                 Proveedor Groq o mock
+│   │   └── cli.py                       Comandos de terminal
+│   ├── tests/                           Pruebas del backend y el clasificador
+│   ├── pyproject.toml                   Dependencias y comandos del proyecto
+│   ├── requirements.txt                 Compatibilidad con instalaciones pip
+│   └── uv.lock                          Versiones bloqueadas
+├── frontend/
+│   ├── app.py                           Interfaz Streamlit
+│   ├── gateway.py                       Cliente HTTP de la API
+│   ├── api_models.py                    Validación del contrato HTTP
+│   └── tests/                           Pruebas del gateway
+├── .github/workflows/ci.yml             Pruebas automatizadas en GitHub Actions
+└── render.yaml                          Configuración declarativa de Render
 ```
 
-## Ejecución local
+El frontend consume el contrato HTTP y no importa módulos internos del backend. La API ofrece `GET /health`, `GET /taxonomy`, `POST /analyze` y `POST /selection`.
 
-Se requiere Python 3.14. En una terminal, arranca la API:
+## Datos y evaluación
+
+El entrenamiento elimina nombres duplicados conservando la etiqueta mayoritaria. La partición con `random_state=42` estratifica por subcategoría. Las etiquetas con un solo producto se mantienen en el conjunto de entrenamiento y se identifican en el resumen y el manifiesto.
+
+El artefacto versionado se encuentra en `backend/models/clasificador_productos.joblib`; su manifiesto asociado registra el hash SHA-256, la configuración, el origen de datos y las métricas. Con la partición actual, el entrenamiento usa 2.845 productos y la evaluación 712:
+
+| Métrica en evaluación | Resultado |
+| --- | ---: |
+| Accuracy de categoría | 0,9242 |
+| Macro F1 de categoría | 0,9108 |
+| Accuracy de subcategoría | 0,8652 |
+| Macro F1 de subcategoría | 0,8228 |
+
+Las métricas describen esta partición del catálogo y no garantizan el mismo rendimiento con otros datos.
+
+## Proveedor de IA
+
+`AI_PROVIDER` selecciona el proveedor:
+
+- `groq` usa la API de Groq mediante el cliente compatible con OpenAI. El modelo predeterminado es `openai/gpt-oss-20b`, configurable con `GROQ_MODEL`.
+- `mock` simula las respuestas estructuradas y permite ejecutar pruebas y desarrollo sin credenciales externas.
+
+El proveedor interpreta la petición de compra y la selección del usuario. La clasificación y búsqueda local siguen siendo responsabilidad de scikit-learn y Python. La variable `GROQ_API_KEY` se configura solo en el entorno del backend o como secreto del servicio; no se incluye en el repositorio ni se necesita en el frontend. El registro de asistencia de IA y sus aportaciones está en [AI_USAGE.md](AI_USAGE.md).
+
+## Desarrollo local
+
+Se requiere Python 3.14 y [uv](https://docs.astral.sh/uv/). Desde la raíz del repositorio, prepara y arranca el backend en una terminal:
 
 ```bash
 cd backend
-uv sync
-uv run fastapi dev
+uv sync --frozen --group dev
+AI_PROVIDER=mock uv run uvicorn groceries_backend.api:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Configura `GROQ_API_KEY` en el entorno del backend. Para el proveedor real, la
-API usa Groq; `AI_PROVIDER=mock` permite trabajar sin llamadas a Groq.
-
-En otra terminal, desde la raíz del repositorio, instala el frontend y arranca
-Streamlit:
+En otra terminal, instala y arranca el frontend:
 
 ```bash
 python -m pip install -r frontend/requirements.txt
-streamlit run frontend/app.py
+GROCERIES_API_URL=http://127.0.0.1:8000 streamlit run frontend/app.py
 ```
 
-El frontend usa `http://127.0.0.1:8000` por defecto. Para otra dirección,
-define `GROCERIES_API_URL` en el entorno o en Streamlit Secrets. La API ofrece
-`/health`, `/taxonomy`, `/analyze`, `/selection` y `/docs`.
+Para usar Groq, configura `GROQ_API_KEY` en el entorno del backend y selecciona `AI_PROVIDER=groq`. El archivo [.env.example](.env.example) muestra los nombres de las variables de configuración sin incluir credenciales.
 
-## Despliegue en Render
+### Comandos CLI
 
-El archivo `render.yaml` define dos servicios en la región de Frankfurt:
+Desde `backend/`, después de instalar las dependencias:
 
-- `groceries-frontend`: aplicación Streamlit pública. Usa el plan gratuito por
-  defecto y puede suspenderse tras un periodo sin tráfico.
-- `groceries-api`: servicio FastAPI privado, accesible solo desde la red de
-  Render. Usa el plan `0.5c-512mb`, que es de pago. Si el modelo o las
-  dependencias superan la memoria disponible, habrá que elegir un plan mayor.
+```bash
+# Buscar productos en el catálogo sin credenciales externas
+AI_PROVIDER=mock uv run groceries buy "leche semidesnatada"
 
-Para desplegarlos:
+# Clasificar nombres de productos
+uv run groceries classify "leche entera" "bebida de avena" --top-k 3
 
-1. En Render, crea un **Blueprint** conectado a este repositorio y selecciona
-   la rama `deploy`.
-2. Render leerá `render.yaml` y propondrá crear los dos servicios. Confirma la
-   región `frankfurt` para ambos, para que puedan comunicarse por la red
-   privada.
-3. Introduce `GROQ_API_KEY` cuando Render la solicite. Se guarda como secreto
-   únicamente en el servicio privado `groceries-api`. No configures la clave
-   en Streamlit ni la guardes en el repositorio.
-4. Completa la creación del Blueprint. Render conecta automáticamente el
-   frontend con la dirección interna de la API mediante `GROCERIES_API_URL`.
+# Entrenar, evaluar y generar el modelo y su manifiesto
+uv run groceries train-classifier --random-state 42
+```
 
-El frontend llama a FastAPI desde el servidor de Streamlit, no desde el
-navegador. La API no queda expuesta a Internet. Para mantener Streamlit siempre
-activo, cambia el plan de `groceries-frontend` a uno de pago en `render.yaml`.
-No se necesita Docker: ambos servicios usan el runtime nativo de Python de
-Render.
+`groceries-train-classifier` ofrece el mismo comando de entrenamiento. Se pueden indicar rutas y parámetros adicionales con `--data`, `--model`, `--manifest`, `--test-size`, `--random-state` y `--C`.
+
+## Pruebas e integración continua
+
+GitHub Actions ejecuta las pruebas del backend en modo `mock` y las pruebas del gateway HTTP del frontend en cada `push` y `pull_request`. Las pruebas no requieren claves de Groq.
+
+```bash
+cd backend
+uv run pytest -q
+
+cd ../frontend
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
+```
+
+Las pruebas del backend cubren CLI, API, entrenamiento reproducible, guardado y carga del modelo e inferencia; las pruebas marcadas `integration` recorren flujos con el catálogo y el clasificador.
+
+## Despliegue y demostración
+
+La interfaz está publicada en [https://groceries-frontend-jj0d.onrender.com](https://groceries-frontend-jj0d.onrender.com) y se comunica con el servicio FastAPI mediante `GROCERIES_API_URL`. La ruta `/health` muestra el estado del servicio y sus recursos; la interfaz permite explorar la taxonomía, solicitar análisis de productos y revisar la cesta resultante.
+
+Para una demostración, se puede seguir el flujo completo: abrir la aplicación, describir una compra, revisar las coincidencias, seleccionar cantidades y comprobar el total. La configuración de servicios se describe en `render.yaml`.

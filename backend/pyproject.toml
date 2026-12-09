@@ -14,6 +14,20 @@ dependencies = [
     "scikit-learn==1.9.1",
 ]
 
+[project.scripts]
+groceries = "groceries_backend.cli:main"
+groceries-train-classifier = "groceries_backend.classifier.training:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0,<10.0",
+]
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: comprueba el flujo con el clasificador y el catálogo reales",
+]
+
 [tool.fastapi]
 entrypoint = "groceries_backend.api:app"
 

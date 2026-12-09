@@ -1,0 +1,156 @@
+"""Configuración de la aplicación HTTP para el asistente de compra."""
+
+from __future__ import annotations
+
+import logging
+from time import perf_counter
+from uuid import uuid4
+
+# Configura el proveedor predeterminado antes de importar la lógica de compra.
+from .config import get_provider_name
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from .shopping.contracts import LLMError
+
+# Se importan los schemas aquí para facilitar su uso desde el módulo de API.
+from .request_context import get_request_id
+from .schemas import (
+    DEFAULT_POSTAL_CODE,
+    AnalyzeRequest,
+    AnalyzeResponse,
+    CatalogSearchResult,
+    HealthResponse,
+    SelectionBody,
+    SelectionResponse,
+)
+from .routers import (
+    analyze_router,
+    health_router,
+    selection_router,
+    taxonomy_router,
+)
+
+__all__ = [
+    "app",
+    "DEFAULT_POSTAL_CODE",
+    "AnalyzeRequest",
+    "AnalyzeResponse",
+    "CatalogSearchResult",
+    "HealthResponse",
+    "SelectionBody",
+    "SelectionResponse",
+    "get_provider_name",
+    "get_request_id",
+]
+
+logger = logging.getLogger("groceries_backend.api")
+
+app = FastAPI(
+    title="groceries.ai API",
+    description="API de búsqueda y selección de productos del catálogo.",
+    version="0.1.0",
+)
+
+
+@app.middleware("http")
+async def add_request_id_and_log(request: Request, call_next):
+    request_id = str(uuid4())
+    request.state.request_id = request_id
+    started_at = perf_counter()
+
+    response = await call_next(request)
+    latency_ms = (perf_counter() - started_at) * 1000
+    response.headers["X-Request-ID"] = request_id
+
+    logger.info(
+        "request_complete request_id=%s method=%s path=%s status=%s latency_ms=%.1f",
+        request_id,
+        request.method,
+        request.url.path,
+        response.status_code,
+        latency_ms,
+    )
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_invalid_request(
+    request: Request,
+    error: RequestValidationError,
+) -> JSONResponse:
+    request_id = get_request_id(request)
+    logger.warning(
+        "invalid_request request_id=%s error_count=%d",
+        request_id,
+        len(error.errors()),
+    )
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "La petición contiene datos no válidos.",
+            "request_id": request_id,
+        },
+    )
+
+
+@app.exception_handler(LLMError)
+async def handle_ai_error(request: Request, error: LLMError) -> JSONResponse:
+    request_id = get_request_id(request)
+    logger.error(
+        "ai_provider_error request_id=%s error_type=%s",
+        request_id,
+        type(error).__name__,
+    )
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": "El proveedor de IA no pudo procesar la petición.",
+            "request_id": request_id,
+        },
+    )
+
+
+@app.exception_handler(FileNotFoundError)
+async def handle_missing_file(
+    request: Request,
+    error: FileNotFoundError,
+) -> JSONResponse:
+    request_id = get_request_id(request)
+    logger.error(
+        "required_file_missing request_id=%s",
+        request_id,
+    )
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": "Falta un archivo necesario para procesar la petición.",
+            "request_id": request_id,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(
+    request: Request,
+    error: Exception,
+) -> JSONResponse:
+    request_id = get_request_id(request)
+    logger.exception(
+        "unexpected_error request_id=%s",
+        request_id,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": "No se pudo procesar la petición.",
+            "request_id": request_id,
+        },
+    )
+
+
+app.include_router(health_router)
+app.include_router(analyze_router)
+app.include_router(selection_router)
+app.include_router(taxonomy_router)

@@ -1,0 +1,21 @@
+[project]
+name = "groceries-backend"
+version = "0.1.0"
+description = "FastAPI service for groceries.ai"
+requires-python = "==3.14.*"
+dependencies = [
+    "fastapi[standard]>=0.115.0,<1.0.0",
+    "joblib==1.6.0",
+    "langgraph>=1.2.24,<2.0.0",
+    "openai>=3.51.0,<4.0.0",
+    "pandas>=3.1.1,<4.0.0",
+    "pydantic>=2.0.0,<3.0.0",
+    "scikit-learn==1.9.1",
+]
+
+[tool.fastapi]
+entrypoint = "groceries_backend.api:app"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"

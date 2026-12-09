@@ -1,0 +1,489 @@
+from decimal import Decimal
+from pathlib import Path
+
+import streamlit as st
+
+from gateway import (
+    ApiGatewayError,
+    get_taxonomy,
+    resolve_selection,
+    search_products,
+)
+
+FRONTEND_DIR = Path(__file__).resolve().parent
+ASSETS_DIR = FRONTEND_DIR / "assets"
+LOGO_PATH = ASSETS_DIR / "groceries-ai-logo.svg"
+USER_AVATAR_PATH = ASSETS_DIR / "bobbyboy.png"
+ASSISTANT_AVATAR_PATH = ASSETS_DIR / "bag.png"
+POSTAL_CODE = "28012"
+
+EXAMPLES = [
+    "Leche semidesnatada Hacendado 1 litro",
+    "Aceite de oliva virgen extra Hacendado 1 litro",
+    "Huevos frescos 12 unidades",
+]
+
+st.set_page_config(
+    page_title="groceries.ai",
+    page_icon=str(LOGO_PATH),
+    layout="centered",
+)
+
+
+def initialize_session_state() -> None:
+    """Prepare welcome, conversation, and basket values for this session."""
+    default_values = {
+        "started": False,
+        "messages": [],
+        "pending_text": None,
+        "pending_options": [],
+        "selected_option": None,
+        "selected_category": None,
+        "selected_subcategory": None,
+        "basket": {},
+        "options_by_id": {},
+        "selection_cache": {},
+        "processing_selection": False,
+    }
+
+    for key, default_value in default_values.items():
+        st.session_state.setdefault(key, default_value)
+
+
+def start_shopping() -> None:
+    """Mark that the user wants to open the shopping assistant."""
+    st.session_state.started = True
+
+
+def show_welcome_page() -> None:
+    """Show the brand and let the user open the shopping assistant."""
+    with st.container(horizontal_alignment="center"):
+        st.space("large")
+        st.image(
+            str(LOGO_PATH),
+            width=640,
+            alt="Marca de groceries.ai con una cesta naranja y letras verdes y naranjas.",
+        )
+        st.title("¿Qué ponemos en la cesta?", text_alignment="center")
+        st.markdown(
+            "Tu asistente inteligente para la compra de cada día",
+            text_alignment="center",
+        )
+        st.button(
+            "Comenzar",
+            key="start_shopping_button",
+            type="primary",
+            icon=":material/arrow_forward:",
+            width="content",
+            on_click=start_shopping,
+        )
+
+
+def reset_example_state() -> None:
+    """Reset the basket and filters before starting a suggested search."""
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
+    st.session_state.basket = {}
+    st.session_state.options_by_id = {}
+    st.session_state.selection_cache = {}
+    st.session_state.processing_selection = False
+
+
+def reset_conversation() -> None:
+    """Clear the current conversation and its shopping state."""
+    st.session_state.messages = []
+    st.session_state.pending_text = None
+    st.session_state.pending_options = []
+    st.session_state.selected_option = None
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
+    st.session_state.basket = {}
+    st.session_state.options_by_id = {}
+    st.session_state.selection_cache = {}
+    st.session_state.processing_selection = False
+
+
+def add_basket_unit(option_id: str) -> None:
+    """Add one unit to an existing product in the basket."""
+    current_quantity = st.session_state.basket.get(option_id, 0)
+    st.session_state.basket[option_id] = current_quantity + 1
+
+
+def remove_basket_unit(option_id: str) -> None:
+    """Remove one unit, deleting the product when its quantity reaches zero."""
+    current_quantity = st.session_state.basket.get(option_id, 0)
+    if current_quantity <= 1:
+        st.session_state.basket.pop(option_id, None)
+        st.session_state.options_by_id.pop(option_id, None)
+        return
+
+    st.session_state.basket[option_id] = current_quantity - 1
+
+
+def calculate_basket_total(
+    basket: dict[str, int],
+    options_by_id: dict[str, dict],
+) -> Decimal:
+    """Calculate the estimated total using the selected products and quantities."""
+    total = Decimal("0")
+
+    for option_id, quantity in basket.items():
+        product = options_by_id[option_id]["product"]
+        unit_price = Decimal(str(product["precio"]))
+        total += unit_price * quantity
+
+    return total
+
+
+def show_basket() -> None:
+    """Render product quantities and the estimated total in the sidebar."""
+    basket = st.session_state.basket
+    st.subheader("Tu cesta", icon=":material/shopping_basket:")
+
+    if not basket:
+        with st.container(border=True):
+            st.markdown(":material/add_shopping_cart: **Tu cesta está vacía**")
+            st.caption("Los productos que elijas aparecerán aquí.")
+
+        st.metric("Total estimado", "0.00 €", border=True)
+        return
+
+    total_quantity = sum(basket.values())
+    product_label = "producto" if total_quantity == 1 else "productos"
+    st.badge(
+        f"{total_quantity} {product_label}",
+        icon=":material/shopping_bag:",
+        color="green",
+    )
+
+    for option_id, quantity in basket.items():
+        option = st.session_state.options_by_id[option_id]
+        product = option["product"]
+        unit_price = product["precio"]
+        subtotal = unit_price * quantity
+
+        with st.container(border=True):
+            st.markdown(f"**{product['nombre']}**")
+            st.caption(f"{product['formato']} · {unit_price:.2f} €/unidad")
+
+            decrease_column, quantity_column, increase_column = st.columns(
+                3,
+                vertical_alignment="center",
+            )
+            decrease_icon = (
+                ":material/delete:" if quantity == 1 else ":material/remove:"
+            )
+            decrease_help = (
+                "Eliminar el producto de la cesta"
+                if quantity == 1
+                else "Quitar una unidad"
+            )
+            decrease_column.button(
+                "",
+                key=f"decrease-{option_id}",
+                icon=decrease_icon,
+                help=decrease_help,
+                width="stretch",
+                on_click=remove_basket_unit,
+                args=(option_id,),
+            )
+            quantity_label = "unidad" if quantity == 1 else "unidades"
+            quantity_column.markdown(
+                f"**{quantity} {quantity_label}**",
+                text_alignment="center",
+            )
+            increase_column.button(
+                "",
+                key=f"increase-{option_id}",
+                icon=":material/add:",
+                help="Añadir una unidad",
+                width="stretch",
+                on_click=add_basket_unit,
+                args=(option_id,),
+            )
+
+            st.caption(f"Subtotal · {subtotal:.2f} €")
+
+    basket_total = calculate_basket_total(
+        basket,
+        st.session_state.options_by_id,
+    )
+    st.metric("Total estimado", f"{basket_total:.2f} €", border=True)
+
+
+def show_sidebar() -> None:
+    """Render suggested searches and the current basket."""
+    with st.sidebar:
+        st.image(str(LOGO_PATH), width=220, alt="groceries.ai")
+        st.caption("Tu compra, en una conversación")
+
+        with st.expander("Prueba una búsqueda", expanded=False):
+            for index, example in enumerate(EXAMPLES):
+                if st.button(
+                    example,
+                    key=f"example-{index}",
+                    width="stretch",
+                    icon=":material/arrow_outward:",
+                ):
+                    st.session_state.pending_text = example
+                    reset_example_state()
+
+        if st.button(
+            "Nueva conversación",
+            key="new_conversation",
+            width="stretch",
+            icon=":material/add:",
+        ):
+            reset_conversation()
+            st.rerun()
+
+        show_basket()
+
+
+def show_header() -> None:
+    """Show the brand and explain the shopping assistant."""
+    st.image(str(LOGO_PATH), width=310, alt="groceries.ai")
+    st.caption("Tu asistente inteligente para la compra de cada día")
+    st.title("¿Qué ponemos en la cesta?")
+    st.markdown(
+        "Busca productos del catálogo con tus propias palabras y elige "
+        "las opciones que mejor encajan contigo."
+    )
+    st.badge(
+        "Catálogo Mercadona · Madrid Centro",
+        icon=":material/storefront:",
+        color="green",
+    )
+
+
+@st.cache_data(ttl="1h")
+def load_taxonomy() -> dict[str, list[str]]:
+    """Cache the catalog filters returned by the backend."""
+    return get_taxonomy()
+
+
+def show_search_form() -> tuple[str, str, str, bool]:
+    """Render category filters and the product search form."""
+    try:
+        taxonomy = load_taxonomy()
+    except ApiGatewayError as error:
+        taxonomy = {}
+        st.error(f"No pude cargar las categorías del backend: {error}")
+
+    category_column, subcategory_column = st.columns(2)
+    with category_column:
+        category = st.selectbox(
+            "Categoría",
+            [""] + sorted(taxonomy),
+            key="category_filter",
+            placeholder="Todas las categorías",
+        )
+
+    available_subcategories = [""]
+    if category:
+        available_subcategories.extend(taxonomy[category])
+
+    with subcategory_column:
+        subcategory = st.selectbox(
+            "Subcategoría",
+            available_subcategories,
+            key="subcategory_filter",
+            placeholder="Todas las subcategorías",
+        )
+
+    with st.form("product_search", clear_on_submit=False, border=True):
+        product_text = st.text_input(
+            "¿Qué producto buscas?",
+            placeholder="Por ejemplo: leche semidesnatada Hacendado de 1 litro",
+            label_visibility="visible",
+        )
+        submitted = st.form_submit_button(
+            "Buscar productos",
+            type="primary",
+            icon=":material/search:",
+            width="stretch",
+        )
+
+    return product_text, category, subcategory, submitted
+
+
+def show_messages() -> None:
+    """Render the conversation history."""
+    for message in st.session_state.messages:
+        if message["role"] == "user":
+            avatar = str(USER_AVATAR_PATH)
+        else:
+            avatar = str(ASSISTANT_AVATAR_PATH)
+        with st.chat_message(message["role"], avatar=avatar):
+            st.markdown(message["content"])
+
+
+def add_message(role: str, content: str) -> None:
+    """Save a message and display it in the current run."""
+    st.session_state.messages.append({"role": role, "content": content})
+    if role == "user":
+        avatar = str(USER_AVATAR_PATH)
+    else:
+        avatar = str(ASSISTANT_AVATAR_PATH)
+    with st.chat_message(role, avatar=avatar):
+        st.markdown(content)
+
+
+def handle_selection(text: str) -> None:
+    """Interpret a reply to the list of products and update the basket."""
+    option_ids = tuple(
+        option["option_id"] for option in st.session_state.pending_options
+    )
+    cache_key = (text.strip().casefold(), option_ids)
+    selection = st.session_state.selection_cache.get(cache_key)
+
+    if selection is None:
+        st.session_state.processing_selection = True
+        try:
+            with st.spinner("Entendiendo tu elección..."):
+                selection = resolve_selection(
+                    text,
+                    st.session_state.pending_options,
+                )
+        except ApiGatewayError as error:
+            st.session_state.processing_selection = False
+            st.error(f"No pude enviar la selección al backend: {error}")
+            st.stop()
+
+        st.session_state.processing_selection = False
+        st.session_state.selection_cache[cache_key] = selection
+
+    if selection.needs_clarification:
+        clarification = (
+            selection.clarification_question
+            or "¿Qué opción quieres y cuántas unidades?"
+        )
+        add_message("assistant", clarification)
+        st.stop()
+
+    options_by_id = {
+        option["option_id"]: option for option in st.session_state.pending_options
+    }
+    for selected_item in selection.selections:
+        option = options_by_id[selected_item.option_id]
+        current_quantity = st.session_state.basket.get(selected_item.option_id, 0)
+        st.session_state.basket[selected_item.option_id] = (
+            current_quantity + selected_item.sale_quantity
+        )
+        st.session_state.options_by_id[selected_item.option_id] = option
+
+    basket_total = calculate_basket_total(
+        st.session_state.basket,
+        st.session_state.options_by_id,
+    )
+    response_lines = []
+    for selected_item in selection.selections:
+        option = options_by_id[selected_item.option_id]
+        product = option["product"]
+        quantity = selected_item.sale_quantity
+        subtotal = float(product["precio"]) * quantity
+        response_lines.append(
+            f"- {quantity} × {product['nombre']} ({product['formato']}) | "
+            f"{product['precio']:.2f} €/unidad | {subtotal:.2f} €"
+        )
+
+    response = "He añadido a tu cesta:\n\n" + "\n".join(response_lines)
+    response += f"\n\n**Total cesta: {basket_total:.2f} €**"
+    add_message("assistant", response)
+    st.session_state.pending_options = []
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
+    st.rerun()
+
+
+def handle_product_search(text: str) -> None:
+    """Search the catalog and store the results for the next turn."""
+    with st.spinner("Buscando opciones para ti..."):
+        try:
+            result = search_products(
+                text=text,
+                postal_code=POSTAL_CODE,
+                category=st.session_state.selected_category,
+                subcategory=st.session_state.selected_subcategory,
+            )
+            add_message("assistant", result.answer)
+
+            options = []
+            for search_result in result.results:
+                for option in search_result.options:
+                    option_data = option.model_dump(mode="json", by_alias=True)
+                    options.append(option_data)
+
+            st.session_state.pending_options = options
+            st.session_state.selected_option = None
+        except ApiGatewayError as error:
+            st.error(f"No pude procesar la petición: {error}")
+            st.session_state.messages.pop()
+
+
+def process_product_search(
+    text: str,
+    category: str | None = None,
+    subcategory: str | None = None,
+) -> None:
+    """Add the user's search and send it to the catalog API."""
+    st.session_state.selected_category = category or None
+    st.session_state.selected_subcategory = subcategory or None
+    add_message("user", text)
+    st.session_state.pending_options = []
+    handle_product_search(text)
+
+
+def process_chat_text(text: str) -> None:
+    """Use chat messages to select when options are waiting, or search otherwise."""
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
+    add_message("user", text)
+
+    if st.session_state.pending_options:
+        handle_selection(text)
+        return
+
+    handle_product_search(text)
+
+
+initialize_session_state()
+
+if not st.session_state.started:
+    show_welcome_page()
+    st.stop()
+
+show_sidebar()
+show_header()
+
+show_messages()
+product_text, selected_category, selected_subcategory, search_submitted = (
+    show_search_form()
+)
+
+chat_placeholder = (
+    "Describe la opción que prefieres y la cantidad"
+    if st.session_state.pending_options
+    else "¿Qué necesitas para tu compra?"
+)
+chat_text = st.chat_input(
+    chat_placeholder,
+    disabled=st.session_state.processing_selection,
+)
+
+pending_text = st.session_state.pending_text
+if pending_text:
+    st.session_state.pending_text = None
+    process_product_search(pending_text)
+elif search_submitted:
+    clean_product_text = product_text.strip()
+    if not clean_product_text:
+        st.warning("Escribe el producto que quieres buscar.")
+    else:
+        process_product_search(
+            clean_product_text,
+            selected_category,
+            selected_subcategory,
+        )
+elif chat_text:
+    process_chat_text(chat_text)

@@ -1,6 +1,29 @@
 .vscode/
-Data/Raw/*.csv
-# Streamlit agent skills (environment-specific symlinks)
+.idea/
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+*.log
+
+# Local secrets and deployment credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+**/.streamlit/secrets.toml
+.fastapicloud/
+
+# Raw source catalogs are not part of the deployed application
+Data/Raw/
+
+# Agent/editor files are local to the development environment
 .agents/
 .claude/
-.env

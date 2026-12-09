@@ -48,8 +48,15 @@ def sumar_cesta(cesta: dict[str, int], opciones: dict[str, dict]) -> Decimal:
 def interpretar_seleccion(
     texto: str,
     opciones: list[dict],
+    *,
+    usar_ia_siempre: bool = False,
 ) -> SelectionRequest:
-    """Interpreta la elección: números en Python y texto libre con Groq."""
+    """Interpreta la elección del usuario con el comportamiento configurado.
+
+    Por defecto, Python resuelve directamente un número que señala una opción.
+    ``usar_ia_siempre`` permite enviar todas las elecciones al proveedor de IA,
+    incluso cuando el mensaje contiene solo un número.
+    """
     if not opciones:
         return SelectionRequest(
             selections=[],
@@ -57,18 +64,19 @@ def interpretar_seleccion(
             clarification_question="No hay opciones pendientes para seleccionar.",
         )
 
-    opcion = buscar_opcion_por_numero(texto, opciones)
-    if opcion is not None:
-        return SelectionRequest(
-            selections=[
-                ProductSelection(
-                    option_id=opcion["option_id"],
-                    sale_quantity=1,
-                )
-            ],
-            needs_clarification=False,
-            clarification_question=None,
-        )
+    if not usar_ia_siempre:
+        opcion = buscar_opcion_por_numero(texto, opciones)
+        if opcion is not None:
+            return SelectionRequest(
+                selections=[
+                    ProductSelection(
+                        option_id=opcion["option_id"],
+                        sale_quantity=1,
+                    )
+                ],
+                needs_clarification=False,
+                clarification_question=None,
+            )
 
     opciones_json = json.dumps(
         [

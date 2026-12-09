@@ -9,6 +9,8 @@ from gateway import ApiGatewayError, resolve_selection, search_products
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 LOGO_PATH = PROJECT_DIR / "frontend" / "assets" / "groceries-ai-logo.svg"
 BASKET_IMAGE_PATH = PROJECT_DIR / "frontend" / "assets" / "basket.png"
+USER_AVATAR_PATH = PROJECT_DIR / "frontend" / "assets" / "bobbyboy.png"
+ASSISTANT_AVATAR_PATH = PROJECT_DIR / "frontend" / "assets" / "bag.png"
 POSTAL_CODE = "28012"
 
 EXAMPLES = [
@@ -294,7 +296,10 @@ def show_search_form() -> tuple[str, str, str, bool]:
 def show_messages() -> None:
     """Render the conversation history."""
     for message in st.session_state.messages:
-        avatar = ":material/person:" if message["role"] == "user" else str(LOGO_PATH)
+        if message["role"] == "user":
+            avatar = str(USER_AVATAR_PATH)
+        else:
+            avatar = str(ASSISTANT_AVATAR_PATH)
         with st.chat_message(message["role"], avatar=avatar):
             st.markdown(message["content"])
 
@@ -302,7 +307,10 @@ def show_messages() -> None:
 def add_message(role: str, content: str) -> None:
     """Save a message and display it in the current run."""
     st.session_state.messages.append({"role": role, "content": content})
-    avatar = ":material/person:" if role == "user" else str(LOGO_PATH)
+    if role == "user":
+        avatar = str(USER_AVATAR_PATH)
+    else:
+        avatar = str(ASSISTANT_AVATAR_PATH)
     with st.chat_message(role, avatar=avatar):
         st.markdown(content)
 

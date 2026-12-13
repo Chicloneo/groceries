@@ -17,6 +17,8 @@ USER_AVATAR_PATH = ASSETS_DIR / "bobbyboy.png"
 ASSISTANT_AVATAR_PATH = ASSETS_DIR / "bag.png"
 EXAMPLES = [
     "Aceite de oliva virgen extra Hacendado 1 litro",
+    "Pizza carbonara",
+    "Croissant relleno",
 ]
 
 st.set_page_config(

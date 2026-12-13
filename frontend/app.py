@@ -23,7 +23,7 @@ EXAMPLES = [
 
 st.set_page_config(
     page_title="groceries.ai",
-    page_icon=str(LOGO_PATH),
+    page_icon=str(ASSISTANT_AVATAR_PATH),
     layout="centered",
 )
 

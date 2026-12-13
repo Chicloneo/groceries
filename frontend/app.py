@@ -16,9 +16,7 @@ LOGO_PATH = ASSETS_DIR / "groceries-ai-logo.svg"
 USER_AVATAR_PATH = ASSETS_DIR / "bobbyboy.png"
 ASSISTANT_AVATAR_PATH = ASSETS_DIR / "bag.png"
 EXAMPLES = [
-    "Leche semidesnatada Hacendado 1 litro",
     "Aceite de oliva virgen extra Hacendado 1 litro",
-    "Huevos frescos 12 unidades",
 ]
 
 st.set_page_config(

@@ -75,6 +75,10 @@ def show_welcome_page() -> None:
             width="content",
             on_click=start_shopping,
         )
+        st.markdown(
+            "*Puede que la API esté dormida 💤 ... Espera a que despierte :)*",
+            text_alignment="center",
+        )
 
 
 def reset_example_state() -> None:

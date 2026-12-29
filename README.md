@@ -4,7 +4,7 @@ Asistente para preparar una compra mediante lenguaje natural. La aplicación com
 
 ## Aplicación
 
-La interfaz web está disponible en [groceries.ai en Render](https://groceries-frontend-jj0d.onrender.com). El frontend Streamlit consume el backend FastAPI mediante HTTP.
+La interfaz web está disponible en [groceries.ai](https://groceries-ai.streamlit.app). El frontend Streamlit consume el backend FastAPI mediante HTTP.
 
 El usuario describe lo que necesita, consulta las opciones encontradas en el catálogo, selecciona productos y cantidades, y obtiene el total estimado de la cesta. El backend también publica una API documentada con OpenAPI en `/docs`.
 

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "FastAPI service for groceries.ai"
 requires-python = "==3.14.*"
 dependencies = [
+    "fastapi-cloud-cli>=0.29.3",
     "fastapi[standard]>=0.115.0,<1.0.0",
     "joblib==1.6.0",
     "langgraph>=1.2.24,<2.0.0",

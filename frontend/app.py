@@ -85,13 +85,12 @@ def show_welcome_page() -> None:
 
 
 def reset_example_state() -> None:
-    """Reset the basket and filters before starting a suggested search."""
+    """Prepara una búsqueda de ejemplo sin tocar la cesta."""
     st.session_state.selected_category = None
     st.session_state.selected_subcategory = None
     st.session_state.pending_search_text = None
-    st.session_state.basket = {}
-    st.session_state.options_by_id = {}
-    st.session_state.selection_cache = {}
+    st.session_state.selected_option = None
+    st.session_state.selected_quantity = 1
     st.session_state.processing_selection = False
 
 

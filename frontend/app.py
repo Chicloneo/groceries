@@ -38,6 +38,7 @@ def initialize_session_state() -> None:
         "pending_options": [],
         "pending_search_text": None,
         "selected_option": None,
+        "selected_quantity": 1,
         "selected_category": None,
         "selected_subcategory": None,
         "basket": {},
@@ -351,7 +352,22 @@ def _strip_option_list(answer: str) -> str:
 
 
 def select_option(option_id: str) -> None:
-    """Añade una unidad de la opción pulsada y cierra la búsqueda."""
+    """Marca la opción elegida; aún no se añade a la cesta."""
+    st.session_state.selected_option = option_id
+    st.session_state.selected_quantity = 1
+
+
+def change_selected_quantity(delta: int) -> None:
+    """Ajusta la cantidad elegida, con mínimo 1."""
+    st.session_state.selected_quantity = max(
+        1, st.session_state.selected_quantity + delta
+    )
+
+
+def confirm_selected_option() -> None:
+    """Añade a la cesta la opción marcada con la cantidad elegida."""
+    option_id = st.session_state.selected_option
+    quantity = st.session_state.selected_quantity
     options_by_id = {
         option["option_id"]: option
         for option in st.session_state.pending_options
@@ -361,7 +377,7 @@ def select_option(option_id: str) -> None:
         return
     product = option["product"]
     st.session_state.basket[option_id] = (
-        st.session_state.basket.get(option_id, 0) + 1
+        st.session_state.basket.get(option_id, 0) + quantity
     )
     st.session_state.options_by_id[option_id] = option
     basket_total = calculate_basket_total(
@@ -374,32 +390,66 @@ def select_option(option_id: str) -> None:
             "role": "assistant",
             "content": (
                 "He añadido a tu cesta:\n\n"
-                f"- 1 × {product['nombre']} ({product['formato']}) | "
-                f"{price:.2f} €/unidad | {price:.2f} €"
+                f"- {quantity} × {product['nombre']} ({product['formato']}) | "
+                f"{price:.2f} €/unidad | {price * quantity:.2f} €"
                 f"\n\n**Total cesta: {basket_total:.2f} €**"
             ),
         }
     )
     st.session_state.pending_options = []
     st.session_state.pending_search_text = None
+    st.session_state.selected_option = None
+    st.session_state.selected_quantity = 1
     st.session_state.selected_category = None
     st.session_state.selected_subcategory = None
 
 
 def show_option_buttons() -> None:
-    """Botones de las opciones pendientes, uno debajo de otro."""
+    """Botones de opciones; al elegir una, contador y botón Añadir."""
     for position, option in enumerate(
         st.session_state.pending_options, start=1
     ):
         product = option["product"]
+        is_selected = st.session_state.selected_option == option["option_id"]
         st.button(
             f"{position}. {product['nombre']} · {product['formato']} · "
             f"{float(product['precio']):.2f} €",
             key=f"option-{option['option_id']}",
+            type="primary" if is_selected else "secondary",
             width="stretch",
             on_click=select_option,
             args=(option["option_id"],),
         )
+        if is_selected:
+            minus_col, quantity_col, plus_col, add_col = st.columns(
+                [1, 1, 1, 3], vertical_alignment="center"
+            )
+            minus_col.button(
+                "−",
+                key="quantity-minus",
+                width="stretch",
+                on_click=change_selected_quantity,
+                args=(-1,),
+            )
+            quantity_col.markdown(
+                f"<div style='text-align:center;font-size:1.2rem'>"
+                f"{st.session_state.selected_quantity}</div>",
+                unsafe_allow_html=True,
+            )
+            plus_col.button(
+                "+",
+                key="quantity-plus",
+                width="stretch",
+                on_click=change_selected_quantity,
+                args=(1,),
+            )
+            add_col.button(
+                "Añadir",
+                key="confirm-option",
+                type="primary",
+                width="stretch",
+                on_click=confirm_selected_option,
+            )
 
 
 def handle_selection(text: str) -> None:
@@ -501,6 +551,7 @@ def handle_product_search(text: str) -> None:
             st.session_state.pending_options = options[:5]
             st.session_state.pending_search_text = text if options else None
             st.session_state.selected_option = None
+            st.session_state.selected_quantity = 1
         except ApiGatewayError as error:
             st.error(f"No pude procesar la petición: {error}")
             st.session_state.messages.pop()

@@ -46,6 +46,7 @@ def initialize_session_state() -> None:
         "selection_cache": {},
         "processing_selection": False,
         "search_counter": 0,
+        "celebrate": None,
     }
 
     for key, default_value in default_values.items():
@@ -114,6 +115,7 @@ def add_basket_unit(option_id: str) -> None:
     """Add one unit to an existing product in the basket."""
     current_quantity = st.session_state.basket.get(option_id, 0)
     st.session_state.basket[option_id] = current_quantity + 1
+    st.session_state.celebrate = "balloons"
 
 
 def remove_basket_unit(option_id: str) -> None:
@@ -122,6 +124,7 @@ def remove_basket_unit(option_id: str) -> None:
     if current_quantity <= 1:
         st.session_state.basket.pop(option_id, None)
         st.session_state.options_by_id.pop(option_id, None)
+        st.session_state.celebrate = "snow"
         return
 
     st.session_state.basket[option_id] = current_quantity - 1
@@ -384,6 +387,7 @@ def confirm_selected_option() -> None:
     st.session_state.basket[option_id] = (
         st.session_state.basket.get(option_id, 0) + quantity
     )
+    st.session_state.celebrate = "balloons"
     st.session_state.options_by_id[option_id] = option
     basket_total = calculate_basket_total(
         st.session_state.basket,
@@ -699,6 +703,7 @@ def handle_selection(text: str) -> None:
             current_quantity + selected_item.sale_quantity
         )
         st.session_state.options_by_id[selected_item.option_id] = option
+    st.session_state.celebrate = "balloons"
 
     basket_total = calculate_basket_total(
         st.session_state.basket,
@@ -789,6 +794,12 @@ initialize_session_state()
 if not st.session_state.started:
     show_welcome_page()
     st.stop()
+
+if st.session_state.celebrate == "balloons":
+    st.balloons()
+elif st.session_state.celebrate == "snow":
+    st.snow()
+st.session_state.celebrate = None
 
 show_sidebar()
 show_header()

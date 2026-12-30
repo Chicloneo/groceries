@@ -72,22 +72,36 @@ El proveedor interpreta la petición de compra y la selección del usuario. La c
 
 ## Desarrollo local
 
-Se requiere Python 3.14 y [uv](https://docs.astral.sh/uv/). Desde la raíz del repositorio, prepara y arranca el backend en una terminal:
+Se requiere Python 3.14 y [uv](https://docs.astral.sh/uv/).
+
+El archivo `.env` no se carga automáticamente: hay que indicárselo al CLI con `--env-file`. Primero créalo desde la plantilla y edítalo con tus valores (para Groq: `AI_PROVIDER=groq` y tu `GROQ_API_KEY`; para probar sin credenciales: `AI_PROVIDER=mock`):
+
+```bash
+cp .env.example .env
+```
+
+Desde la raíz del repositorio, prepara y arranca el backend en una terminal:
 
 ```bash
 cd backend
 uv sync --frozen --group dev
-AI_PROVIDER=mock uv run uvicorn groceries_backend.api:app --reload --host 127.0.0.1 --port 8000
+uv run --env-file ../.env uvicorn groceries_backend.api:app --reload --host 127.0.0.1 --port 8000
 ```
 
-En otra terminal, instala y arranca el frontend:
+Comprueba que el backend responde y qué proveedor de IA está activo:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+En otra terminal, desde la raíz del repositorio, instala y arranca el frontend:
 
 ```bash
 python -m pip install -r frontend/requirements.txt
 GROCERIES_API_URL=http://127.0.0.1:8000 streamlit run frontend/app.py
 ```
 
-Para usar Groq, configura `GROQ_API_KEY` en el entorno del backend y selecciona `AI_PROVIDER=groq`. El archivo [.env.example](.env.example) muestra los nombres de las variables de configuración sin incluir credenciales.
+La variable `GROCERIES_API_URL` solo la usa el frontend y solo durante ese proceso; no modifica el `.env` ni afecta al backend. El archivo [.env.example](.env.example) muestra los nombres de las variables de configuración sin incluir credenciales.
 
 ### Comandos CLI
 

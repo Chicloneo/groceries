@@ -1,0 +1,24 @@
+[project]
+name = "groceries-frontend"
+version = "0.1.0"
+description = "Interfaz Streamlit de groceries.ai"
+requires-python = "==3.14.*"
+dependencies = [
+    "pydantic>=2.0.0,<3.0.0",
+    "requests>=2.31.0,<3.0.0",
+    "streamlit>=1.68.0,<2.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0,<10.0",
+]
+
+# El frontend es una aplicación, no un paquete instalable: uv solo gestiona
+# su entorno y dependencias.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

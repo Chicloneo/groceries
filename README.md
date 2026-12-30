@@ -39,6 +39,9 @@ La IA interpreta texto; el catálogo y el código de la aplicación aportan los 
 │   ├── app.py                           Interfaz Streamlit
 │   ├── gateway.py                       Cliente HTTP de la API
 │   ├── api_models.py                    Validación del contrato HTTP
+│   ├── pyproject.toml                   Dependencias del frontend
+│   ├── uv.lock                          Versiones bloqueadas
+│   ├── requirements.txt                 Compatibilidad con Streamlit Cloud
 │   └── tests/                           Pruebas del gateway
 ├── .github/workflows/ci.yml             Pruebas automatizadas en GitHub Actions
 └── render.yaml                          Configuración declarativa de Render
@@ -94,10 +97,12 @@ Comprueba que el backend responde y qué proveedor de IA está activo:
 curl http://127.0.0.1:8000/health
 ```
 
-En otra terminal, desde la raíz del repositorio, arranca el frontend. Sus dependencias (Streamlit, requests y Pydantic) están en `frontend/requirements.txt` y `uv` las instala en un entorno efímero:
+En otra terminal, arranca el frontend. Tiene su propio `pyproject.toml` y `uv.lock`, igual que el backend:
 
 ```bash
-GROCERIES_API_URL=http://127.0.0.1:8000 uv run --no-project --with-requirements frontend/requirements.txt streamlit run frontend/app.py
+cd frontend
+uv sync --frozen
+GROCERIES_API_URL=http://127.0.0.1:8000 uv run streamlit run app.py
 ```
 
 La variable `GROCERIES_API_URL` solo la usa el frontend y solo durante ese proceso; no modifica el `.env` ni afecta al backend. El archivo [.env.example](.env.example) muestra los nombres de las variables de configuración sin incluir credenciales.
@@ -128,7 +133,7 @@ cd backend
 uv run pytest -q
 
 cd ../frontend
-uv run --no-project --with-requirements requirements.txt --with pytest pytest -q
+uv run --group dev pytest -q
 ```
 
 Las pruebas del backend cubren CLI, API, entrenamiento reproducible, guardado y carga del modelo e inferencia; las pruebas marcadas `integration` recorren flujos con el catálogo y el clasificador.

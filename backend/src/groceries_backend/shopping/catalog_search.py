@@ -220,9 +220,8 @@ def search(
 
         if len(matches) > MAX_OPTIONS:
             result["notice"] = (
-                f"He encontrado {len(matches)} opciones para "
-                f"«{product.pseudo_name}». Te muestro las {MAX_OPTIONS} más "
-                "relevantes; dime marca o formato si quieres afinar."
+                "Estas son las opciones que mejor encajan; "
+                "dime marca o formato si quieres afinar."
             )
 
         result["status"] = "options"

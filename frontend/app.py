@@ -344,7 +344,12 @@ def _strip_option_list(answer: str) -> str:
         if not re.match(r"^\d+\. ", line.strip())
     ]
     text = "\n".join(lines).strip()
-    text = re.sub(r"las \d+ más relevantes", "las 5 más relevantes", text)
+    # Mensaje genérico, sin cifras de coincidencias.
+    text = re.sub(
+        r"He encontrado \d+ opciones[^.]*\.( Te muestro las \d+ más relevantes;)?",
+        "Estas son las opciones que mejor encajan;",
+        text,
+    )
     return text.replace(
         "Elige una de estas opciones. Indica el número:",
         "Elige una opción:",

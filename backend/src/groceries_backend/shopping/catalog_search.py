@@ -20,7 +20,7 @@ from .contracts import CatalogProduct, Producto, ProductOption, ShoppingRequest
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 DEFAULT_CATALOG_PATH = BACKEND_DIR / "data" / "catalog.csv"
-MAX_OPTIONS = 10
+MAX_OPTIONS = 5
 _STOPWORDS = {"a", "al", "de", "del", "el", "la", "las", "los", "y", "un", "una"}
 _CHEAPEST_WORDS = {
     "barata",

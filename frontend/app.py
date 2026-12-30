@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -334,6 +335,72 @@ def add_message(role: str, content: str) -> None:
         st.markdown(content)
 
 
+def _strip_option_list(answer: str) -> str:
+    """Quita la lista numerada de opciones: se muestran como botones."""
+    lines = [
+        line
+        for line in answer.splitlines()
+        if not re.match(r"^\d+\. ", line.strip())
+    ]
+    text = "\n".join(lines).strip()
+    return text.replace(
+        "Elige una de estas opciones. Indica el número:",
+        "Elige una opción:",
+    )
+
+
+def select_option(option_id: str) -> None:
+    """Añade una unidad de la opción pulsada y cierra la búsqueda."""
+    options_by_id = {
+        option["option_id"]: option
+        for option in st.session_state.pending_options
+    }
+    option = options_by_id.get(option_id)
+    if option is None:
+        return
+    product = option["product"]
+    st.session_state.basket[option_id] = (
+        st.session_state.basket.get(option_id, 0) + 1
+    )
+    st.session_state.options_by_id[option_id] = option
+    basket_total = calculate_basket_total(
+        st.session_state.basket,
+        st.session_state.options_by_id,
+    )
+    price = float(product["precio"])
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": (
+                "He añadido a tu cesta:\n\n"
+                f"- 1 × {product['nombre']} ({product['formato']}) | "
+                f"{price:.2f} €/unidad | {price:.2f} €"
+                f"\n\n**Total cesta: {basket_total:.2f} €**"
+            ),
+        }
+    )
+    st.session_state.pending_options = []
+    st.session_state.pending_search_text = None
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
+
+
+def show_option_buttons() -> None:
+    """Botones de las opciones pendientes, uno debajo de otro."""
+    for position, option in enumerate(
+        st.session_state.pending_options, start=1
+    ):
+        product = option["product"]
+        st.button(
+            f"{position}. {product['nombre']} · {product['formato']} · "
+            f"{float(product['precio']):.2f} €",
+            key=f"option-{option['option_id']}",
+            width="stretch",
+            on_click=select_option,
+            args=(option["option_id"],),
+        )
+
+
 def handle_selection(text: str) -> None:
     """Interpret a reply to the list of products and update the basket."""
     option_ids = tuple(
@@ -421,7 +488,7 @@ def handle_product_search(text: str) -> None:
                 category=st.session_state.selected_category,
                 subcategory=st.session_state.selected_subcategory,
             )
-            add_message("assistant", result.answer)
+            add_message("assistant", _strip_option_list(result.answer))
 
             options = []
             for search_result in result.results:
@@ -473,6 +540,7 @@ show_sidebar()
 show_header()
 
 show_messages()
+show_option_buttons()
 product_text, selected_category, selected_subcategory, search_submitted = (
     show_search_form()
 )

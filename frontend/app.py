@@ -409,15 +409,61 @@ def confirm_selected_option() -> None:
     st.session_state.selected_subcategory = None
 
 
+_EMOJI_POR_PALABRA = [
+    ("aceite", "🫒"), ("leche", "🥛"), ("huevo", "🥚"), ("queso", "🧀"),
+    ("yogur", "🍦"), ("bollería", "🥐"), ("pan", "🍞"), ("pizza", "🍕"),
+    ("café", "☕"), ("chocolate", "🍫"), ("cacao", "🍫"), ("fruta", "🍎"),
+    ("verdura", "🥦"), ("pollo", "🍗"), ("ave", "🍗"), ("carne", "🥩"),
+    ("cerdo", "🥓"), ("bacón", "🥓"), ("embutido", "🥓"),
+    ("pescado", "🐟"), ("marisco", "🦐"), ("atún", "🐟"),
+    ("arroz", "🍚"), ("pasta", "🍝"), ("cerveza", "🍺"), ("vino", "🍷"),
+    ("agua", "💧"), ("refresco", "🥤"), ("zumo", "🧃"),
+    ("limpieza", "🧽"), ("detergente", "🧺"), ("mascota", "🐾"),
+    ("gato", "🐱"), ("perro", "🐶"), ("bebé", "🍼"), ("infantil", "🍼"),
+    ("galleta", "🍪"), ("cereal", "🥣"), ("congelado", "🧊"),
+    ("helado", "🍦"), ("azúcar", "🍬"), ("caramelo", "🍬"),
+    ("aperitivo", "🥨"), ("frutos secos", "🥜"), ("conserva", "🥫"),
+    ("champú", "🧴"), ("cabello", "🧴"), ("facial", "🧴"),
+    ("maquillaje", "💄"), ("especia", "🧂"), ("salsa", "🥫"),
+    ("mantequilla", "🧈"), ("charcutería", "🥓"), ("bodega", "🍷"),
+    ("fitoterapia", "🌿"), ("parafarmacia", "💊"),
+]
+
+
+def _emoji_categoria(product: dict) -> str:
+    """Emoji de la subcategoría si se reconoce; si no, de la categoría."""
+    for field in ("subcategoria", "categoria"):
+        text = str(product.get(field) or "").casefold()
+        for keyword, emoji in _EMOJI_POR_PALABRA:
+            if keyword in text:
+                return emoji
+    return "🛒"
+
+
 def show_option_buttons() -> None:
     """Botones de opciones; al elegir una, contador y botón Añadir."""
+    st.markdown(
+        """
+        <style>
+        div[class*="st-key-option-"] button {
+            justify-content: flex-start;
+            text-align: left;
+        }
+        div[class*="st-key-option-"] button p {
+            text-align: left;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
     for position, option in enumerate(
         st.session_state.pending_options, start=1
     ):
         product = option["product"]
         is_selected = st.session_state.selected_option == option["option_id"]
         st.button(
-            f"{position}. {product['nombre']} · {product['formato']} · "
+            f"{_emoji_categoria(product)} {position}. {product['nombre']} · "
+            f"{product['formato']} · "
             f"{float(product['precio']):.2f} €",
             key=f"option-{option['option_id']}",
             type="primary" if is_selected else "secondary",

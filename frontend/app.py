@@ -593,9 +593,16 @@ show_sidebar()
 show_header()
 
 show_messages()
-product_text, selected_category, selected_subcategory, search_submitted = (
-    show_search_form()
-)
+# El buscador con filtros solo se muestra al principio: una vez empieza la
+# conversación, la entrada es el chat y el formulario solo estorba entre
+# los mensajes y los botones de opciones.
+if st.session_state.messages:
+    product_text, selected_category, selected_subcategory = "", None, None
+    search_submitted = False
+else:
+    product_text, selected_category, selected_subcategory, search_submitted = (
+        show_search_form()
+    )
 
 chat_placeholder = (
     "Describe la opción que prefieres y la cantidad"

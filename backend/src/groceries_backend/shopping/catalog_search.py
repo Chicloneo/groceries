@@ -1,4 +1,11 @@
-"""Búsqueda determinista de productos del catálogo preprocesado."""
+"""Búsqueda de productos del catálogo con ranking de relevancia.
+
+La recuperación es amplia a propósito: la categoría/subcategoría predicha por
+el clasificador suma puntos pero no excluye, y los detalles pedidos
+(``features``) también puntúan en vez de actuar como filtro duro. Así, un
+fallo del clasificador o un detalle que no aparece literal en el catálogo
+(«botella», «la más barata») ya no produce un falso «sin coincidencias».
+"""
 
 from __future__ import annotations
 
@@ -13,8 +20,18 @@ from .contracts import CatalogProduct, Producto, ProductOption, ShoppingRequest
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 DEFAULT_CATALOG_PATH = BACKEND_DIR / "data" / "catalog.csv"
-MAX_OPTIONS = 5
-_STOPWORDS = {"a", "al", "de", "del", "el", "la", "las", "los", "y"}
+MAX_OPTIONS = 10
+_STOPWORDS = {"a", "al", "de", "del", "el", "la", "las", "los", "y", "un", "una"}
+_CHEAPEST_WORDS = {
+    "barata",
+    "barato",
+    "baratas",
+    "baratos",
+    "economica",
+    "economico",
+    "economicas",
+    "economicos",
+}
 
 
 def _normalize_text(text: str) -> str:
@@ -31,19 +48,6 @@ def _tokens(text: str) -> list[str]:
     return [
         token for token in re.findall(r"\w+", normalized) if token not in _STOPWORDS
     ]
-
-
-def _contains_all_tokens(values: pd.Series, text: str) -> pd.Series:
-    """Busca la intersección de filas que contienen cada palabra del texto."""
-    tokens = _tokens(text)
-    if not tokens:
-        return pd.Series(False, index=values.index)
-
-    normalized_values = values.astype("string").fillna("").map(_normalize_text)
-    mask = pd.Series(True, index=values.index)
-    for token in tokens:
-        mask &= normalized_values.str.contains(token, case=False, regex=False, na=False)
-    return mask
 
 
 def _load_catalog(path: str | Path) -> pd.DataFrame:
@@ -81,43 +85,58 @@ def _load_catalog(path: str | Path) -> pd.DataFrame:
     return frame
 
 
-def _product_mask(
-    frame: pd.DataFrame,
-    product: Producto,
-    cp: str,
-    *,
-    include_features: bool = True,
-    base_description_only: bool = False,
-) -> pd.Series:
-    """Filtra por CP, clasificación y texto del producto solicitado."""
-    mask = frame["cp"].astype("string").str.strip().eq(cp)
-    if product.categoria is not None:
-        mask &= frame["categoria"].eq(product.categoria)
-    if product.subcategoria is not None:
-        mask &= frame["subcategoria"].eq(product.subcategoria)
-
-    names = frame["nombre"].astype("string")
-    terms = (
-        [product.pseudo_name]
-        if base_description_only
-        else [product.pseudo_name, *product.search_terms]
+def _wants_cheapest(product: Producto) -> bool:
+    """Detecta si el usuario pidió explícitamente la opción más barata."""
+    text = " ".join(
+        [product.original_text, product.pseudo_name, *product.features]
     )
-    text_mask = pd.Series(False, index=frame.index)
-    for term in terms:
-        text_mask |= _contains_all_tokens(names, term)
-    mask &= text_mask
+    return bool(_CHEAPEST_WORDS.intersection(_tokens(text)))
 
-    # Los detalles expresos son requisitos adicionales. Se buscan en nombre y
-    # formato para cubrir, por ejemplo, marcas y presentaciones del catálogo.
-    if not include_features:
-        return mask
 
-    name_and_format = (
-        names.fillna("") + " " + frame["formato"].astype("string").fillna("")
-    )
+def _score_row(row: pd.Series, product: Producto) -> float:
+    """Puntúa cuánto encaja una fila del catálogo con lo pedido.
+
+    Devuelve 0 si ningún término principal aparece en el nombre: sin esa
+    señal mínima, la fila no es candidata aunque comparta categoría.
+    """
+    name = _normalize_text(row["nombre"])
+    name_and_format = f"{name} {_normalize_text(row['formato'])}"
+
+    core_tokens = set(_tokens(product.pseudo_name))
+    for term in product.search_terms:
+        core_tokens.update(_tokens(term))
+    core_tokens -= _CHEAPEST_WORDS
+
+    matched_core = [token for token in core_tokens if token in name]
+    if not matched_core:
+        return 0.0
+
+    score = 3.0 * len(matched_core)
+    # Frase completa en el nombre: señal fuerte de relevancia.
+    if _normalize_text(product.pseudo_name) in name:
+        score += 8.0
+    # Cobertura: penaliza nombres que solo comparten una palabra genérica.
+    score += 4.0 * (len(matched_core) / max(len(core_tokens), 1))
+
     for feature in product.features:
-        mask &= _contains_all_tokens(name_and_format, feature)
-    return mask
+        feature_tokens = [
+            token for token in _tokens(feature) if token not in _CHEAPEST_WORDS
+        ]
+        if feature_tokens and all(
+            token in name_and_format for token in feature_tokens
+        ):
+            score += 4.0
+
+    # La clasificación predicha es una pista, no un filtro: suma si acierta
+    # y no excluye si el clasificador se equivocó.
+    if product.categoria is not None and row["categoria"] == product.categoria:
+        score += 2.0
+    if (
+        product.subcategoria is not None
+        and row["subcategoria"] == product.subcategoria
+    ):
+        score += 3.0
+    return score
 
 
 def _serialize_option(row: pd.Series, option_id: str) -> dict[str, Any]:
@@ -132,86 +151,55 @@ def search(
     *,
     taxonomy_only: bool = False,
 ) -> list[dict[str, Any]]:
-    """Busca hasta cinco opciones para cada producto de una petición.
+    """Busca opciones para cada producto, ordenadas por relevancia.
 
-    El CP, la categoría y la subcategoría restringen el catálogo. Las palabras
-    relevantes de cada término se intersectan (ignorando preposiciones comunes)
-    y los términos alternativos se combinan con OR. Cada atributo de
-    ``features`` debe aparecer en el nombre o el formato. Si no existe ninguna
-    fila con todos los ``features``, se devuelven todas las coincidencias de la
-    descripción base junto con un aviso. La cantidad solicitada se conserva
-    junto al producto, pero no filtra formatos ni calcula unidades.
-
-    Cada resultado incluye el producto solicitado, un estado y ``options``.
-    Si hay entre una y cinco coincidencias estrictas, se incluyen todas. Si hay
-    más de cinco, no se elige un subconjunto: el resultado pide más detalle. El
-    fallback por ``features`` devuelve toda la lista base, incluso si supera
-    cinco opciones, y avisa de los detalles que no encontró. Las opciones
-    contienen ``option_id`` y ``product`` y se pueden pasar después a
-    ``parse_selection``.
+    Siempre devuelve opciones si las hay (hasta ``MAX_OPTIONS``): ya no se
+    pide aclaración ocultando los resultados cuando hay muchas
+    coincidencias. Si el usuario pidió la opción más barata, el orden es
+    por precio por unidad. ``taxonomy_only`` indica que la categoría la
+    eligió el usuario en la interfaz, así que ahí sí actúa como filtro.
     """
     if not response.products:
         return []
 
     frame = _load_catalog(catalog_path)
+    frame = frame.loc[frame["cp"].astype("string").str.strip().eq(response.cp)]
     results: list[dict[str, Any]] = []
 
     for product_index, product in enumerate(response.products, start=1):
-        taxonomy_restricted = taxonomy_only
-
-        if taxonomy_restricted:
-            taxonomy_mask = frame["cp"].astype("string").str.strip().eq(response.cp)
+        candidates = frame
+        if taxonomy_only:
             if product.categoria is not None:
-                taxonomy_mask &= frame["categoria"].eq(product.categoria)
+                candidates = candidates.loc[
+                    candidates["categoria"].eq(product.categoria)
+                ]
             if product.subcategoria is not None:
-                taxonomy_mask &= frame["subcategoria"].eq(product.subcategoria)
-            matches = frame.loc[taxonomy_mask].copy()
+                candidates = candidates.loc[
+                    candidates["subcategoria"].eq(product.subcategoria)
+                ]
 
-            names = matches["nombre"].astype("string")
-            text_mask = pd.Series(False, index=matches.index)
-            for term in [product.pseudo_name, *product.search_terms]:
-                text_mask |= _contains_all_tokens(names, term)
+        scored = candidates.assign(
+            _score=[_score_row(row, product) for _, row in candidates.iterrows()]
+        )
+        matches = scored.loc[scored["_score"] > 0].drop_duplicates(
+            subset=[column for column in frame.columns]
+        )
 
-            if text_mask.any():
-                matches = matches.loc[text_mask].copy()
+        if _wants_cheapest(product):
+            matches = matches.sort_values(
+                ["precio_por_", "precio", "_score"],
+                ascending=[True, True, False],
+                kind="stable",
+                na_position="last",
+            )
         else:
-            matches = frame.loc[_product_mask(frame, product, response.cp)].copy()
-
-        used_feature_fallback = False
-        if not taxonomy_restricted and matches.empty and product.features:
-            # Si el nombre/categoría existen pero no hay fila que cumpla algún
-            # detalle expreso (por ejemplo, una marca ausente), ofrecemos todas
-            # las coincidencias de la descripción base y lo indicamos al usuario.
-            matches = frame.loc[
-                _product_mask(
-                    frame,
-                    product,
-                    response.cp,
-                    include_features=False,
-                    base_description_only=True,
-                )
-            ].copy()
-            used_feature_fallback = not matches.empty
-
-        # El CSV puede repetir una fila idéntica. Distintos nombres, formatos o
-        # precios siguen siendo opciones separadas.
-        matches = matches.drop_duplicates()
-        matches = matches.sort_values(
-            [
-                "nombre",
-                "formato",
-                "precio",
-                "precio_por_",
-                "unidades",
-                "es_pack",
-                "numero_unidades_pack",
-                "numero_subunidades_pack_por_unidad",
-                "cantidad producto",
-                "medida_producto",
-            ],
-            kind="stable",
-            na_position="last",
-        ).reset_index(drop=True)
+            matches = matches.sort_values(
+                ["_score", "precio_por_", "precio", "nombre"],
+                ascending=[False, True, True, True],
+                kind="stable",
+                na_position="last",
+            )
+        matches = matches.reset_index(drop=True)
 
         result: dict[str, Any] = {
             "request_product": product.model_dump(mode="json"),
@@ -226,26 +214,19 @@ def search(
             results.append(result)
             continue
 
-        if used_feature_fallback:
+        if len(matches) > MAX_OPTIONS:
             result["notice"] = (
-                "No encontré coincidencias que cumplan estos detalles: "
-                f"{', '.join(product.features)}. Muestro todas las opciones "
-                f"para «{product.pseudo_name}» sin esos detalles."
-            )
-        elif not taxonomy_restricted and len(matches) > MAX_OPTIONS:
-            result["status"] = "needs_clarification"
-            result["clarification_question"] = (
                 f"He encontrado {len(matches)} opciones para "
-                f"«{product.pseudo_name}». ¿Puedes darme algún detalle más, "
-                "como marca o formato?"
+                f"«{product.pseudo_name}». Te muestro las {MAX_OPTIONS} más "
+                "relevantes; dime marca o formato si quieres afinar."
             )
-            results.append(result)
-            continue
 
         result["status"] = "options"
         result["options"] = [
             _serialize_option(row, f"producto-{product_index}-opcion-{option_index}")
-            for option_index, (_, row) in enumerate(matches.iterrows(), start=1)
+            for option_index, (_, row) in enumerate(
+                matches.head(MAX_OPTIONS).iterrows(), start=1
+            )
         ]
         results.append(result)
 

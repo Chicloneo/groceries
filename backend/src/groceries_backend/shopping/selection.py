@@ -1,4 +1,5 @@
 import json
+import re
 from decimal import Decimal
 
 from ..ai_client import structured_chat as _structured_chat
@@ -37,6 +38,59 @@ def buscar_opcion_por_numero(
     return opciones[posicion - 1]
 
 
+_SELECTION_PATTERNS = (
+    # «2 unidades de la 3» / «quiero 2 de la opción 3»
+    re.compile(
+        r"^(?:quiero\s+)?(?P<quantity>\d+)\s*(?:unidades?|uds?\.?)?\s+"
+        r"de\s+(?:la\s+)?(?:opci[oó]n\s+)?(?P<position>\d+)$",
+        re.IGNORECASE,
+    ),
+    # «la 3, cantidad 2» / «opción 3 x2»
+    re.compile(
+        r"^(?:la\s+|el\s+)?(?:opci[oó]n\s+)?(?P<position>\d+)"
+        r"(?:\s*[,x]\s*(?:cantidad\s+)?|\s+cantidad\s+)(?P<quantity>\d+)$",
+        re.IGNORECASE,
+    ),
+    # «3» / «la 3» / «opción 3»
+    re.compile(
+        r"^(?:la\s+|el\s+)?(?:opci[oó]n\s+)?(?P<position>\d+)$",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _parse_deterministic_selection(
+    texto: str,
+    opciones: list[dict],
+) -> SelectionRequest | None:
+    """Resuelve sin IA las elecciones inequívocas por número.
+
+    Es conservador a propósito: si el texto no encaja limpiamente en un
+    patrón conocido («la de Hacendado», «la más barata»), devuelve None y
+    la interpretación pasa al proveedor de IA.
+    """
+    normalized = " ".join(texto.strip().strip(".!¡").split())
+    for pattern in _SELECTION_PATTERNS:
+        match = pattern.match(normalized)
+        if match is None:
+            continue
+        position = int(match.group("position"))
+        quantity = int(match.groupdict().get("quantity") or 1)
+        if not 1 <= position <= len(opciones) or quantity < 1:
+            return None
+        return SelectionRequest(
+            selections=[
+                ProductSelection(
+                    option_id=opciones[position - 1]["option_id"],
+                    sale_quantity=quantity,
+                )
+            ],
+            needs_clarification=False,
+            clarification_question=None,
+        )
+    return None
+
+
 def sumar_cesta(cesta: dict[str, int], opciones: dict[str, dict]) -> Decimal:
     total = Decimal("0")
     for option_id, cantidad in cesta.items():
@@ -64,19 +118,11 @@ def interpretar_seleccion(
             clarification_question="No hay opciones pendientes para seleccionar.",
         )
 
-    if not usar_ia_siempre:
-        opcion = buscar_opcion_por_numero(texto, opciones)
-        if opcion is not None:
-            return SelectionRequest(
-                selections=[
-                    ProductSelection(
-                        option_id=opcion["option_id"],
-                        sale_quantity=1,
-                    )
-                ],
-                needs_clarification=False,
-                clarification_question=None,
-            )
+    # Lo inequívoco se resuelve en Python siempre: enviar «3» al modelo solo
+    # añade latencia y la posibilidad de que pida una aclaración innecesaria.
+    deterministic = _parse_deterministic_selection(texto, opciones)
+    if deterministic is not None:
+        return deterministic
 
     opciones_json = json.dumps(
         [
@@ -110,6 +156,15 @@ def interpretar_seleccion(
 
     valid_ids = {opcion["option_id"] for opcion in opciones}
     if any(seleccion.option_id not in valid_ids for seleccion in result.selections):
+        return SelectionRequest(
+            selections=[],
+            needs_clarification=True,
+            clarification_question=(
+                "No pude asociar la selección con las opciones mostradas."
+            ),
+        )
+
+    if not result.selections and not result.needs_clarification:
         return SelectionRequest(
             selections=[],
             needs_clarification=True,

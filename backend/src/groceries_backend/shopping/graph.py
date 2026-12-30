@@ -7,6 +7,7 @@ from langgraph.graph import END, START, StateGraph
 from .catalog_search import search
 from .contracts import ShoppingRequest
 from .interpreter import parse_request
+from .rerank import rerank_options
 
 log = logging.getLogger(__name__)
 
@@ -51,7 +52,9 @@ def buscar_productos(estado: Estado) -> dict:
             or estado.get("subcategoria_seleccionada")
         ),
     )
-    return {"productos_encontrados": encontrados}
+    return {
+        "productos_encontrados": [rerank_options(resultado) for resultado in encontrados]
+    }
 
 
 def generar_respuesta(productos: list[dict[str, Any]]) -> str:
@@ -60,9 +63,6 @@ def generar_respuesta(productos: list[dict[str, Any]]) -> str:
 
     lines = []
     for resultado in productos:
-        pedido = resultado["request_product"]
-        lines.append(f"Producto pedido: {pedido['original_text']}")
-
         status = resultado["status"]
         if status == "needs_clarification":
             lines.append(resultado["clarification_question"])

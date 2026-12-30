@@ -35,6 +35,7 @@ def initialize_session_state() -> None:
         "messages": [],
         "pending_text": None,
         "pending_options": [],
+        "pending_search_text": None,
         "selected_option": None,
         "selected_category": None,
         "selected_subcategory": None,
@@ -85,6 +86,7 @@ def reset_example_state() -> None:
     """Reset the basket and filters before starting a suggested search."""
     st.session_state.selected_category = None
     st.session_state.selected_subcategory = None
+    st.session_state.pending_search_text = None
     st.session_state.basket = {}
     st.session_state.options_by_id = {}
     st.session_state.selection_cache = {}
@@ -96,6 +98,7 @@ def reset_conversation() -> None:
     st.session_state.messages = []
     st.session_state.pending_text = None
     st.session_state.pending_options = []
+    st.session_state.pending_search_text = None
     st.session_state.selected_option = None
     st.session_state.selected_category = None
     st.session_state.selected_subcategory = None
@@ -353,9 +356,19 @@ def handle_selection(text: str) -> None:
             st.stop()
 
         st.session_state.processing_selection = False
-        st.session_state.selection_cache[cache_key] = selection
+        # Solo se cachean selecciones resueltas: cachear una aclaración
+        # haría que repetir el mismo texto devolviera siempre lo mismo.
+        if not selection.needs_clarification and selection.selections:
+            st.session_state.selection_cache[cache_key] = selection
 
-    if selection.needs_clarification:
+    if selection.needs_clarification or not selection.selections:
+        # Si el mensaje aporta un detalle nuevo (marca, formato, «más
+        # barata»...), no es una selección fallida: es un refinamiento de
+        # la búsqueda pendiente y se fusiona con el pedido original.
+        pending_search = st.session_state.pending_search_text
+        if pending_search and len(text.split()) >= 2:
+            handle_product_search(f"{pending_search} {text}")
+            return
         clarification = (
             selection.clarification_question
             or "¿Qué opción quieres y cuántas unidades?"
@@ -393,6 +406,7 @@ def handle_selection(text: str) -> None:
     response += f"\n\n**Total cesta: {basket_total:.2f} €**"
     add_message("assistant", response)
     st.session_state.pending_options = []
+    st.session_state.pending_search_text = None
     st.session_state.selected_category = None
     st.session_state.selected_subcategory = None
     st.rerun()
@@ -416,6 +430,7 @@ def handle_product_search(text: str) -> None:
                     options.append(option_data)
 
             st.session_state.pending_options = options
+            st.session_state.pending_search_text = text if options else None
             st.session_state.selected_option = None
         except ApiGatewayError as error:
             st.error(f"No pude procesar la petición: {error}")

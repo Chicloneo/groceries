@@ -23,7 +23,6 @@ def select_options(payload: SelectionBody, request: Request) -> SelectionRespons
     selection: GraphSelectionRequest = interpretar_seleccion(
         payload.text,
         options,
-        usar_ia_siempre=True,
     )
 
     return SelectionResponse(

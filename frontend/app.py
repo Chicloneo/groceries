@@ -45,6 +45,7 @@ def initialize_session_state() -> None:
         "options_by_id": {},
         "selection_cache": {},
         "processing_selection": False,
+        "search_counter": 0,
     }
 
     for key, default_value in default_values.items():
@@ -545,10 +546,16 @@ def handle_product_search(text: str) -> None:
             )
             add_message("assistant", _strip_option_list(result.answer))
 
+            # El backend numera las opciones desde 1 en cada búsqueda;
+            # sin un prefijo único por búsqueda, la segunda pisaría la
+            # primera en la cesta (mismo option_id).
+            st.session_state.search_counter += 1
+            prefix = f"busqueda-{st.session_state.search_counter}-"
             options = []
             for search_result in result.results:
                 for option in search_result.options:
                     option_data = option.model_dump(mode="json", by_alias=True)
+                    option_data["option_id"] = prefix + option_data["option_id"]
                     options.append(option_data)
 
             # Máximo 5 opciones en pantalla, aunque el backend devuelva más.

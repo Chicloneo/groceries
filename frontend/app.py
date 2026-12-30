@@ -410,7 +410,7 @@ def confirm_selected_option() -> None:
 
 
 _EMOJI_POR_PALABRA = [
-    ("aceite", "🫒"), ("leche", "🥛"), ("huevo", "🥚"), ("queso", "🧀"),
+    ("aceite", "🫒"), ("leche", "🥛"), ("huevo", "🥚"), ("jamón", "🍖"), ("paleta", "🍖"), ("queso", "🧀"),
     ("yogur", "🍦"), ("bollería", "🥐"), ("pan", "🍞"), ("pizza", "🍕"),
     ("café", "☕"), ("chocolate", "🍫"), ("cacao", "🍫"), ("fruta", "🍎"),
     ("verdura", "🥦"), ("pollo", "🍗"), ("ave", "🍗"), ("carne", "🥩"),
@@ -431,8 +431,8 @@ _EMOJI_POR_PALABRA = [
 
 
 def _emoji_categoria(product: dict) -> str:
-    """Emoji de la subcategoría si se reconoce; si no, de la categoría."""
-    for field in ("subcategoria", "categoria"):
+    """Emoji por nombre, subcategoría o categoría, en ese orden."""
+    for field in ("nombre", "subcategoria", "categoria"):
         text = str(product.get(field) or "").casefold()
         for keyword, emoji in _EMOJI_POR_PALABRA:
             if keyword in text:

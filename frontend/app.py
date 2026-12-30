@@ -445,12 +445,13 @@ def show_option_buttons() -> None:
     st.markdown(
         """
         <style>
-        div[class*="st-key-option-"] button {
-            justify-content: flex-start;
-            text-align: left;
-        }
+        div[class*="st-key-option-"] button,
+        div[class*="st-key-option-"] button > div,
+        div[class*="st-key-option-"] button span,
         div[class*="st-key-option-"] button p {
-            text-align: left;
+            justify-content: flex-start !important;
+            text-align: left !important;
+            width: 100%;
         }
         </style>
         """,

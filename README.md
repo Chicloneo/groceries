@@ -94,11 +94,10 @@ Comprueba que el backend responde y qué proveedor de IA está activo:
 curl http://127.0.0.1:8000/health
 ```
 
-En otra terminal, desde la raíz del repositorio, instala y arranca el frontend:
+En otra terminal, desde la raíz del repositorio, arranca el frontend. Sus dependencias (Streamlit, requests y Pydantic) están en `frontend/requirements.txt` y `uv` las instala en un entorno efímero:
 
 ```bash
-python -m pip install -r frontend/requirements.txt
-GROCERIES_API_URL=http://127.0.0.1:8000 streamlit run frontend/app.py
+GROCERIES_API_URL=http://127.0.0.1:8000 uv run --no-project --with-requirements frontend/requirements.txt streamlit run frontend/app.py
 ```
 
 La variable `GROCERIES_API_URL` solo la usa el frontend y solo durante ese proceso; no modifica el `.env` ni afecta al backend. El archivo [.env.example](.env.example) muestra los nombres de las variables de configuración sin incluir credenciales.
@@ -129,8 +128,7 @@ cd backend
 uv run pytest -q
 
 cd ../frontend
-python -m pip install -r requirements.txt pytest
-python -m pytest -q
+uv run --no-project --with-requirements requirements.txt --with pytest pytest -q
 ```
 
 Las pruebas del backend cubren CLI, API, entrenamiento reproducible, guardado y carga del modelo e inferencia; las pruebas marcadas `integration` recorren flujos con el catálogo y el clasificador.

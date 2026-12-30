@@ -23,7 +23,3 @@ dist/
 
 # Raw source catalogs are not part of the deployed application
 Data/Raw/
-
-# Agent/editor files are local to the development environment
-.agents/
-.claude/

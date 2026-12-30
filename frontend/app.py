@@ -343,6 +343,7 @@ def _strip_option_list(answer: str) -> str:
         if not re.match(r"^\d+\. ", line.strip())
     ]
     text = "\n".join(lines).strip()
+    text = re.sub(r"las \d+ más relevantes", "las 5 más relevantes", text)
     return text.replace(
         "Elige una de estas opciones. Indica el número:",
         "Elige una opción:",
@@ -496,7 +497,8 @@ def handle_product_search(text: str) -> None:
                     option_data = option.model_dump(mode="json", by_alias=True)
                     options.append(option_data)
 
-            st.session_state.pending_options = options
+            # Máximo 5 opciones en pantalla, aunque el backend devuelva más.
+            st.session_state.pending_options = options[:5]
             st.session_state.pending_search_text = text if options else None
             st.session_state.selected_option = None
         except ApiGatewayError as error:

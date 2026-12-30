@@ -124,7 +124,6 @@ def remove_basket_unit(option_id: str) -> None:
     if current_quantity <= 1:
         st.session_state.basket.pop(option_id, None)
         st.session_state.options_by_id.pop(option_id, None)
-        st.session_state.celebrate = "snow"
         return
 
     st.session_state.basket[option_id] = current_quantity - 1
@@ -342,9 +341,7 @@ def add_message(role: str, content: str) -> None:
 def _strip_option_list(answer: str) -> str:
     """Quita la lista numerada de opciones: se muestran como botones."""
     lines = [
-        line
-        for line in answer.splitlines()
-        if not re.match(r"^\d+\. ", line.strip())
+        line for line in answer.splitlines() if not re.match(r"^\d+\. ", line.strip())
     ]
     text = "\n".join(lines).strip()
     # Mensaje genérico, sin cifras de coincidencias.
@@ -377,8 +374,7 @@ def confirm_selected_option() -> None:
     option_id = st.session_state.selected_option
     quantity = st.session_state.selected_quantity
     options_by_id = {
-        option["option_id"]: option
-        for option in st.session_state.pending_options
+        option["option_id"]: option for option in st.session_state.pending_options
     }
     option = options_by_id.get(option_id)
     if option is None:
@@ -578,6 +574,7 @@ _EMOJI_CATEGORIA = {
     "Pizzas y platos preparados": "🍕",
 }
 
+
 def _emoji_categoria(product: dict) -> str:
     """Emoji exacto de la subcategoría; si no, de la categoría."""
     return (
@@ -604,9 +601,7 @@ def show_option_buttons() -> None:
         """,
         unsafe_allow_html=True,
     )
-    for position, option in enumerate(
-        st.session_state.pending_options, start=1
-    ):
+    for position, option in enumerate(st.session_state.pending_options, start=1):
         product = option["product"]
         is_selected = st.session_state.selected_option == option["option_id"]
         st.button(
@@ -797,8 +792,6 @@ if not st.session_state.started:
 
 if st.session_state.celebrate == "balloons":
     st.balloons()
-elif st.session_state.celebrate == "snow":
-    st.snow()
 st.session_state.celebrate = None
 
 show_sidebar()

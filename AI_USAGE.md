@@ -6,7 +6,7 @@ La aplicación ofrece Groq como proveedor real y un proveedor `mock` para desarr
 
 El proveedor real utiliza la API de Groq, compatible con el cliente OpenAI. El modelo predeterminado es `openai/gpt-oss-20b` y puede cambiarse con `GROQ_MODEL`.
 
-La IA interviene en dos tareas: interpretar la petición de compra en campos estructurados y resolver qué opción o cantidad ha indicado el usuario. Las respuestas se validan con Pydantic. La clasificación de categorías y subcategorías, la búsqueda por nombre y características, la lectura de precios y el cálculo de la cesta se realizan con código Python, scikit-learn y el catálogo.
+La IA interviene en dos tareas: interpretar la petición de compra en campos estructurados y resolver qué opción o cantidad ha indicado el usuario. Las respuestas se validan con Pydantic. La búsqueda por nombre y características, la lectura de precios y el cálculo de la cesta se realizan con código Python y el catálogo.
 
 En CI y en pruebas locales se puede seleccionar `AI_PROVIDER=mock`, sin conexión externa ni clave. El modo mock simula las dos respuestas estructuradas.
 

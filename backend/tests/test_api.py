@@ -18,7 +18,6 @@ def test_health_endpoint_returns_request_id_and_resource_status(monkeypatch):
     assert response.json()["status"] == "ok"
     assert response.json()["checks"] == {
         "catalog": "ok",
-        "model": "ok",
         "provider": "mock",
     }
 

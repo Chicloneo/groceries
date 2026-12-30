@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ..classifier.categorias import CATEGORIAS, SUBCATEGORIAS
+from .categorias import CATEGORIAS, SUBCATEGORIAS
 
 # Dejamos los campos requeridos en el JSON incluso cuando aceptan null. Así el
 # modelo debe declarar qué información no pudo extraer, en vez de omitirla.

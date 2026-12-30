@@ -1,6 +1,6 @@
 # groceries.ai
 
-Asistente para preparar una compra mediante lenguaje natural. La aplicación combina una interfaz web, una API, un clasificador de productos entrenado con scikit-learn, una búsqueda determinista y un proveedor de IA para interpretar peticiones y selecciones.
+Asistente para preparar una compra mediante lenguaje natural. La aplicación combina una interfaz web, una API, una búsqueda determinista con ranking de relevancia y un proveedor de IA para interpretar peticiones y selecciones.
 
 ## Aplicación
 
@@ -11,7 +11,7 @@ El usuario describe lo que necesita, consulta las opciones encontradas en el cat
 ## Cómo funciona
 
 1. El frontend obtiene la taxonomía de productos desde la API y envía la petición a `POST /analyze`.
-2. El proveedor de IA estructura la petición. El clasificador local de scikit-learn aporta categorías y subcategorías.
+2. El proveedor de IA estructura la petición en productos, cantidades y detalles.
 3. La búsqueda Python compara la petición con el catálogo y devuelve opciones con sus datos y precios.
 4. El usuario elige productos y cantidades. `POST /selection` interpreta la selección y el frontend actualiza la cesta y el total.
 
@@ -23,15 +23,14 @@ La IA interpreta texto; el catálogo y el código de la aplicación aportan los 
 .
 ├── backend/
 │   ├── data/catalog.csv                 Catálogo de productos
-│   ├── models/                          Clasificador y manifiesto de entrenamiento
 │   ├── src/groceries_backend/
 │   │   ├── api.py                       Aplicación FastAPI
 │   │   ├── routers/                     Rutas de salud, taxonomía y compra
-│   │   ├── classifier/                  Carga, inferencia y entrenamiento
+│   │   ├── taxonomy.py                  Mapa de categorías del catálogo
 │   │   ├── shopping/                    Interpretación, búsqueda y selección
 │   │   ├── ai_client.py                 Proveedor Groq o mock
 │   │   └── cli.py                       Comandos de terminal
-│   ├── tests/                           Pruebas del backend y el clasificador
+│   ├── tests/                           Pruebas del backend
 │   ├── pyproject.toml                   Dependencias y comandos del proyecto
 │   ├── requirements.txt                 Compatibilidad con instalaciones pip
 │   └── uv.lock                          Versiones bloqueadas
@@ -49,21 +48,6 @@ La IA interpreta texto; el catálogo y el código de la aplicación aportan los 
 
 El frontend consume el contrato HTTP y no importa módulos internos del backend. La API ofrece `GET /health`, `GET /taxonomy`, `POST /analyze` y `POST /selection`.
 
-## Datos y evaluación
-
-El entrenamiento elimina nombres duplicados conservando la etiqueta mayoritaria. La partición con `random_state=42` estratifica por subcategoría. Las etiquetas con un solo producto se mantienen en el conjunto de entrenamiento y se identifican en el resumen y el manifiesto.
-
-El artefacto versionado se encuentra en `backend/models/clasificador_productos.joblib`; su manifiesto asociado registra el hash SHA-256, la configuración, el origen de datos y las métricas. Con la partición actual, el entrenamiento usa 2.845 productos y la evaluación 712:
-
-| Métrica en evaluación | Resultado |
-| --- | ---: |
-| Accuracy de categoría | 0,9242 |
-| Macro F1 de categoría | 0,9108 |
-| Accuracy de subcategoría | 0,8652 |
-| Macro F1 de subcategoría | 0,8228 |
-
-Las métricas describen esta partición del catálogo y no garantizan el mismo rendimiento con otros datos.
-
 ## Proveedor de IA
 
 `AI_PROVIDER` selecciona el proveedor:
@@ -71,7 +55,7 @@ Las métricas describen esta partición del catálogo y no garantizan el mismo r
 - `groq` usa la API de Groq mediante el cliente compatible con OpenAI. El modelo predeterminado es `openai/gpt-oss-20b`, configurable con `GROQ_MODEL`.
 - `mock` simula las respuestas estructuradas y permite ejecutar pruebas y desarrollo sin credenciales externas.
 
-El proveedor interpreta la petición de compra y la selección del usuario. La clasificación y búsqueda local siguen siendo responsabilidad de scikit-learn y Python. La variable `GROQ_API_KEY` se configura solo en el entorno del backend o como secreto del servicio; no se incluye en el repositorio ni se necesita en el frontend. El registro de asistencia de IA y sus aportaciones está en [AI_USAGE.md](AI_USAGE.md).
+El proveedor interpreta la petición de compra y la selección del usuario, y filtra la relevancia de las opciones encontradas. La búsqueda local y los cálculos siguen siendo responsabilidad de Python. La variable `GROQ_API_KEY` se configura solo en el entorno del backend o como secreto del servicio; no se incluye en el repositorio ni se necesita en el frontend. El registro de asistencia de IA y sus aportaciones está en [AI_USAGE.md](AI_USAGE.md).
 
 ## Desarrollo local
 
@@ -114,15 +98,7 @@ Desde `backend/`, después de instalar las dependencias:
 ```bash
 # Buscar productos en el catálogo sin credenciales externas
 AI_PROVIDER=mock uv run groceries buy "leche semidesnatada"
-
-# Clasificar nombres de productos
-uv run groceries classify "leche entera" "bebida de avena" --top-k 3
-
-# Entrenar, evaluar y generar el modelo y su manifiesto
-uv run groceries train-classifier --random-state 42
 ```
-
-`groceries-train-classifier` ofrece el mismo comando de entrenamiento. Se pueden indicar rutas y parámetros adicionales con `--data`, `--model`, `--manifest`, `--test-size`, `--random-state` y `--C`.
 
 ## Pruebas e integración continua
 
@@ -136,7 +112,7 @@ cd ../frontend
 uv run --group dev pytest -q
 ```
 
-Las pruebas del backend cubren CLI, API, entrenamiento reproducible, guardado y carga del modelo e inferencia; las pruebas marcadas `integration` recorren flujos con el catálogo y el clasificador.
+Las pruebas del backend cubren CLI, API, búsqueda y selección; las pruebas marcadas `integration` recorren flujos con el catálogo real.
 
 ## Despliegue y demostración
 

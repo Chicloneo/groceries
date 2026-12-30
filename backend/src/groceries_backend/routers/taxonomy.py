@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from ..classifier.taxonomia import cargar_mapa_categoria_subcategoria
+from ..taxonomy import cargar_mapa_categoria_subcategoria
 
 router = APIRouter(tags=["taxonomy"])
 

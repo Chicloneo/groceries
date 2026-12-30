@@ -1,9 +1,9 @@
 """Búsqueda de productos del catálogo con ranking de relevancia.
 
 La recuperación es amplia a propósito: la categoría/subcategoría predicha por
-el clasificador suma puntos pero no excluye, y los detalles pedidos
+la categoría suma puntos pero no excluye, y los detalles pedidos
 (``features``) también puntúan en vez de actuar como filtro duro. Así, un
-fallo del clasificador o un detalle que no aparece literal en el catálogo
+una categoría equivocada o un detalle que no aparece literal en el catálogo
 («botella», «la más barata») ya no produce un falso «sin coincidencias».
 """
 
@@ -127,8 +127,8 @@ def _score_row(row: pd.Series, product: Producto) -> float:
         ):
             score += 4.0
 
-    # La clasificación predicha es una pista, no un filtro: suma si acierta
-    # y no excluye si el clasificador se equivocó.
+    # La categoría es una pista, no un filtro: suma si acierta y no
+    # excluye si viene equivocada.
     if product.categoria is not None and row["categoria"] == product.categoria:
         score += 2.0
     if (

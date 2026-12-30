@@ -6,7 +6,6 @@ from functools import lru_cache
 from typing import Sequence
 
 from ..ai_client import structured_chat
-from ..classifier.classifier import ProductClassifier
 from ..config import CATALOG_POSTAL_CODE
 from ..groq import _call_with_retries
 from .contracts import LLMError, Producto, ShoppingRequest, _ShoppingRequestPayload
@@ -39,12 +38,6 @@ No inventes nombres oficiales, formatos, precios, disponibilidad ni totales.
 """
 
 
-@lru_cache(maxsize=1)
-def _load_classifier() -> ProductClassifier:
-    """Carga una vez el clasificador guardado en models/."""
-    return ProductClassifier.load()
-
-
 def _normalizar_lista(valores: Sequence[str]) -> list[str]:
     """Limpia espacios y duplicados conservando la escritura del usuario."""
     resultado: list[str] = []
@@ -59,20 +52,12 @@ def _normalizar_lista(valores: Sequence[str]) -> list[str]:
 
 
 def _clean_payload(payload: _ShoppingRequestPayload) -> _ShoppingRequestPayload:
-    """Limpia la extracción y clasifica cada fragmento de producto con Python."""
+    """Limpia la extracción del proveedor de IA."""
     if not payload.products:
         return _ShoppingRequestPayload(products=[])
 
-    # Se conserva la instrucción exacta correspondiente a cada producto como
-    # entrada del clasificador; así, una lista con varios productos se predice
-    # fila por fila en el mismo orden.
-    predictions = _load_classifier().predict(
-        [product.original_text for product in payload.products]
-    )
     products: list[Producto] = []
-    for product, prediction in zip(
-        payload.products, predictions.itertuples(index=False)
-    ):
+    for product in payload.products:
         values = product.model_dump()
         values["pseudo_name"] = " ".join(product.pseudo_name.split())
         # La consulta principal siempre se conserva aunque el modelo solo haya
@@ -81,8 +66,6 @@ def _clean_payload(payload: _ShoppingRequestPayload) -> _ShoppingRequestPayload:
             [product.pseudo_name, *product.search_terms]
         )
         values["features"] = _normalizar_lista(product.features)
-        values["categoria"] = prediction.categoria
-        values["subcategoria"] = prediction.subcategoria
         products.append(Producto.model_validate(values))
     return _ShoppingRequestPayload(products=products)
 

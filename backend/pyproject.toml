@@ -6,19 +6,15 @@ requires-python = "==3.14.*"
 dependencies = [
     "fastapi-cloud-cli>=0.29.3",
     "fastapi[standard]>=0.115.0,<1.0.0",
-    "joblib==1.6.0",
     "langgraph>=1.2.24,<2.0.0",
     "openai>=3.51.0,<4.0.0",
     "pandas>=3.1.1,<4.0.0",
     "pydantic>=2.0.0,<3.0.0",
     "ruff>=0.17.6",
-    "scikit-learn==1.9.1",
-    "streamlit>=1.69.0",
 ]
 
 [project.scripts]
 groceries = "groceries_backend.cli:main"
-groceries-train-classifier = "groceries_backend.classifier.training:main"
 
 [dependency-groups]
 dev = [
@@ -27,7 +23,7 @@ dev = [
 
 [tool.pytest.ini_options]
 markers = [
-    "integration: comprueba el flujo con el clasificador y el catálogo reales",
+    "integration: comprueba el flujo con el catálogo real",
 ]
 
 [tool.fastapi]

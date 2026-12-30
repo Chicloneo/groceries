@@ -35,6 +35,10 @@ incluyas en los datos del producto.
 Usa requested_unit: "g", "kg", "ml", "L", "ud", "docena" o "pack".
 Usa null si falta una cantidad o unidad.
 No inventes nombres oficiales, formatos, precios, disponibilidad ni totales.
+En search_terms incluye de 2 a 4 alternativas: la descripción tal como la
+pediría el usuario y sinónimos tal como los nombraría un supermercado en
+su catálogo. Por ejemplo, para "pienso para perro":
+["pienso perro", "comida perro", "alimento perro"].
 """
 
 

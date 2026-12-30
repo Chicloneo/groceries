@@ -102,25 +102,49 @@ def _score_row(row: pd.Series, product: Producto) -> float:
     name = _normalize_text(row["nombre"])
     name_and_format = f"{name} {_normalize_text(row['formato'])}"
 
-    core_tokens = set(_tokens(product.pseudo_name))
-    for term in product.search_terms:
-        core_tokens.update(_tokens(term))
-    core_tokens -= _CHEAPEST_WORDS
-
-    matched_core = [token for token in core_tokens if token in name]
-    if not matched_core:
-        return 0.0
-    # Cobertura mínima: compartir una palabra genérica («leche» en
-    # «leche semidesnatada») no basta para ser candidato.
-    if len(core_tokens) >= 2 and len(matched_core) / len(core_tokens) < 0.6:
+    # Cada término de búsqueda es una alternativa (el intérprete genera
+    # sinónimos tal como los nombraría un supermercado): vale la que
+    # mejor encaje, no la suma de todas.
+    alternatives = [
+        set(_tokens(term)) - _CHEAPEST_WORDS
+        for term in [product.pseudo_name, *product.search_terms]
+    ]
+    alternatives = [tokens for tokens in alternatives if tokens]
+    if not alternatives:
         return 0.0
 
-    score = 3.0 * len(matched_core)
+    # También cuentan categoría y subcategoría: «pienso mascotas perro»
+    # encaja con Mascotas/Perro aunque el nombre diga «Comida perro…».
+    haystack = (
+        f"{name} {_normalize_text(row['categoria'])} "
+        f"{_normalize_text(row['subcategoria'])}"
+    )
+    best_matched: list[str] = []
+    best_coverage = 0.0
+    for tokens in alternatives:
+        matched = [token for token in tokens if token in haystack]
+        coverage = len(matched) / len(tokens)
+        if coverage > best_coverage or (
+            coverage == best_coverage and len(matched) > len(best_matched)
+        ):
+            best_matched = matched
+            best_coverage = coverage
+    if not best_matched:
+        return 0.0
+    # Cobertura mínima sobre la mejor alternativa: compartir una palabra
+    # genérica («leche» en «leche semidesnatada») no basta para ser
+    # candidato.
+    if best_coverage < 0.6 and max(len(t) for t in alternatives) >= 2:
+        # Con una sola palabra pedida («leche») la cobertura es 1 o 0;
+        # este corte solo aplica a peticiones de varias palabras.
+        if best_coverage < 1.0:
+            return 0.0
+
+    score = 3.0 * len(best_matched)
     # Frase completa en el nombre: señal fuerte de relevancia.
     if _normalize_text(product.pseudo_name) in name:
         score += 8.0
-    # Cobertura: penaliza nombres que solo comparten una palabra genérica.
-    score += 4.0 * (len(matched_core) / max(len(core_tokens), 1))
+    score += 4.0 * best_coverage
 
     for feature in product.features:
         feature_tokens = [

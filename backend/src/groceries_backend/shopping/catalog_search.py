@@ -110,6 +110,10 @@ def _score_row(row: pd.Series, product: Producto) -> float:
     matched_core = [token for token in core_tokens if token in name]
     if not matched_core:
         return 0.0
+    # Cobertura mínima: compartir una palabra genérica («leche» en
+    # «leche semidesnatada») no basta para ser candidato.
+    if len(core_tokens) >= 2 and len(matched_core) / len(core_tokens) < 0.6:
+        return 0.0
 
     score = 3.0 * len(matched_core)
     # Frase completa en el nombre: señal fuerte de relevancia.

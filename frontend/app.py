@@ -484,6 +484,7 @@ chat_placeholder = (
 )
 chat_text = st.chat_input(
     chat_placeholder,
+    key="chat_input",
     disabled=st.session_state.processing_selection,
 )
 

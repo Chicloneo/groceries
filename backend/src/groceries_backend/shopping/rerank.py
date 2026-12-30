@@ -84,4 +84,12 @@ def rerank_options(result: dict[str, Any]) -> dict[str, Any]:
     # Nunca dejar al usuario sin opciones por un juicio demasiado estricto.
     if len(kept) < min(3, len(options)):
         return result
-    return {**result, "options": kept}
+    updated = {**result, "options": kept}
+    # El aviso de la búsqueda anuncia cuántas se muestran; tras filtrar
+    # puede que ya no sean tantas.
+    if updated.get("notice") and len(kept) < len(options):
+        updated["notice"] = (
+            f"Te muestro las {len(kept)} opciones más relevantes para "
+            f"«{pedido['pseudo_name']}»; dime marca o formato si quieres afinar."
+        )
+    return updated

@@ -540,7 +540,6 @@ show_sidebar()
 show_header()
 
 show_messages()
-show_option_buttons()
 product_text, selected_category, selected_subcategory, search_submitted = (
     show_search_form()
 )
@@ -572,3 +571,8 @@ elif search_submitted:
         )
 elif chat_text:
     process_chat_text(chat_text)
+
+# Los botones se pintan al final: así aparecen en la misma ejecución en
+# la que la búsqueda deja las opciones pendientes, sin esperar a otro
+# rerun.
+show_option_buttons()

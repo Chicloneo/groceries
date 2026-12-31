@@ -63,11 +63,14 @@ def _clean_payload(payload: _ShoppingRequestPayload) -> _ShoppingRequestPayload:
     products: list[Producto] = []
     for product in payload.products:
         values = product.model_dump()
-        values["pseudo_name"] = " ".join(product.pseudo_name.split())
+        values["pseudo_name"] = (
+            " ".join(product.pseudo_name.split())
+            or " ".join(product.original_text.split())
+        )
         # La consulta principal siempre se conserva aunque el modelo solo haya
         # devuelto sinónimos adicionales en search_terms.
         values["search_terms"] = _normalizar_lista(
-            [product.pseudo_name, *product.search_terms]
+            [values["pseudo_name"], *product.search_terms]
         )
         values["features"] = _normalizar_lista(product.features)
         products.append(Producto.model_validate(values))

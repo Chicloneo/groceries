@@ -30,7 +30,7 @@ class Producto(BaseModel):
     )
     search_terms: list[str] = Field(
         min_length=1,
-        max_length=3,
+        max_length=5,
         description=(
             "Consultas en español para buscar este producto; conservan las "
             "características expresadas por el usuario."
@@ -65,25 +65,18 @@ class Producto(BaseModel):
         description="Pista de subclasificación; null si no es clara."
     )
 
+    # La categoría es solo una pista de ranking: si el modelo inventa una
+    # que no existe, se descarta la pista en vez de tumbar toda la
+    # petición tras varios reintentos.
     @field_validator("categoria", mode="before")
     @classmethod
     def validar_categoria(cls, value):
-        if value is not None and value not in CATEGORIAS:
-            raise ValueError(
-                f"El modelo falló al predecir la categoría \
-                             {value} dentro de CATEGORIAS"
-            )
-        return value
+        return value if value in CATEGORIAS else None
 
     @field_validator("subcategoria", mode="before")
     @classmethod
     def validar_subcategoria(cls, value):
-        if value is not None and value not in SUBCATEGORIAS:
-            raise ValueError(
-                f"El modelo falló al predecir la subcategoría \
-                             {value} dentro de SUBCATEGORIAS"
-            )
-        return value
+        return value if value in SUBCATEGORIAS else None
 
 
 class _ShoppingRequestPayload(BaseModel):

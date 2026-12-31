@@ -3,7 +3,7 @@
 from groceries_backend.shopping.selection import interpretar_seleccion
 
 
-def test_mock_selection_ignores_the_instruction_appended_to_the_prompt(
+def test_numeric_selection_resolves_without_ai(
     monkeypatch,
 ):
     monkeypatch.setenv("AI_PROVIDER", "mock")
@@ -12,11 +12,7 @@ def test_mock_selection_ignores_the_instruction_appended_to_the_prompt(
         {"option_id": "producto-1-opcion-2", "product": {}},
     ]
 
-    result = interpretar_seleccion(
-        "2",
-        options,
-        usar_ia_siempre=True,
-    )
+    result = interpretar_seleccion("2", options)
 
     assert result.needs_clarification is False
     assert result.selections[0].option_id == "producto-1-opcion-2"

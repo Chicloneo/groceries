@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from ..ai_client import structured_chat
+from ..config import get_provider_name
 from ..groq import _call_with_retries
 
 log = logging.getLogger(__name__)
@@ -43,10 +43,12 @@ class _RerankResult(BaseModel):
 def rerank_options(result: dict[str, Any]) -> dict[str, Any]:
     """Filtra/reordena las opciones de un resultado usando el proveedor IA."""
     options = result.get("options") or []
-    if len(options) <= 1 or os.getenv("AI_PROVIDER", "groq").strip().casefold() != "groq":
+    if len(options) <= 1 or get_provider_name() != "groq":
         return result
 
-    pedido = result["request_product"]
+    pedido = result.get("request_product") or {}
+    if not pedido.get("original_text"):
+        return result
     prompt = (
         f"Pedido del usuario: {pedido['original_text']}\n"
         f"Descripción de búsqueda: {pedido['pseudo_name']}\n"
@@ -56,9 +58,9 @@ def rerank_options(result: dict[str, Any]) -> dict[str, Any]:
             [
                 {
                     "option_id": option["option_id"],
-                    "nombre": option["product"]["nombre"],
-                    "formato": option["product"]["formato"],
-                    "precio": option["product"]["precio"],
+                    "nombre": option["product"].get("nombre"),
+                    "formato": option["product"].get("formato"),
+                    "precio": option["product"].get("precio"),
                     "precio_por_unidad": option["product"].get("precio_por_"),
                 }
                 for option in options

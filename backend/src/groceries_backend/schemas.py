@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .shopping.categorias import CATEGORIAS, SUBCATEGORIAS
 from .shopping.contracts import Producto, ProductOption, ProductSelection
 
 
@@ -14,7 +15,7 @@ class AnalyzeRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, max_length=2000)
     category: str | None = None
     subcategory: str | None = None
 
@@ -23,6 +24,24 @@ class AnalyzeRequest(BaseModel):
     def strip_text(cls, value: Any) -> Any:
         if isinstance(value, str):
             return value.strip()
+        return value
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def validate_category(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = value.strip() or None
+        if value is not None and value not in CATEGORIAS:
+            raise ValueError("Categoría no válida.")
+        return value
+
+    @field_validator("subcategory", mode="before")
+    @classmethod
+    def validate_subcategory(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = value.strip() or None
+        if value is not None and value not in SUBCATEGORIAS:
+            raise ValueError("Subcategoría no válida.")
         return value
 
 
@@ -53,8 +72,10 @@ class AnalyzeResponse(BaseModel):
 class SelectionBody(BaseModel):
     """Texto de elección y opciones devueltas por una búsqueda anterior."""
 
-    text: str = Field(min_length=1)
-    options: list[ProductOption] = Field(default_factory=list)
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=2000)
+    options: list[ProductOption] = Field(default_factory=list, max_length=50)
 
     @field_validator("text", mode="before")
     @classmethod

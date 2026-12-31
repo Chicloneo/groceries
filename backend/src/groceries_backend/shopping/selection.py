@@ -1,6 +1,5 @@
 import json
 import re
-from decimal import Decimal
 
 from ..ai_client import structured_chat as _structured_chat
 from ..groq import _call_with_retries
@@ -22,20 +21,6 @@ sale_quantity cuenta unidades comerciales: botellas, cajas, paquetes o unidades.
 Si solo menciona una opción sin cantidad, sale_quantity es 1.
 No inventes precios ni totales.
 """
-
-
-def buscar_opcion_por_numero(
-    texto: str,
-    opciones: list[dict],
-) -> dict | None:
-    numero = texto.strip()
-    if not numero.isdigit():
-        return None
-
-    posicion = int(numero)
-    if not 1 <= posicion <= len(opciones):
-        return None
-    return opciones[posicion - 1]
 
 
 _SELECTION_PATTERNS = (
@@ -91,26 +76,11 @@ def _parse_deterministic_selection(
     return None
 
 
-def sumar_cesta(cesta: dict[str, int], opciones: dict[str, dict]) -> Decimal:
-    total = Decimal("0")
-    for option_id, cantidad in cesta.items():
-        precio = opciones[option_id]["product"]["precio"]
-        total += Decimal(str(precio)) * cantidad
-    return total
-
-
 def interpretar_seleccion(
     texto: str,
     opciones: list[dict],
-    *,
-    usar_ia_siempre: bool = False,
 ) -> SelectionRequest:
-    """Interpreta la elección del usuario con el comportamiento configurado.
-
-    Por defecto, Python resuelve directamente un número que señala una opción.
-    ``usar_ia_siempre`` permite enviar todas las elecciones al proveedor de IA,
-    incluso cuando el mensaje contiene solo un número.
-    """
+    """Interpreta la elección del usuario entre las opciones mostradas."""
     if not opciones:
         return SelectionRequest(
             selections=[],
@@ -137,15 +107,6 @@ def interpretar_seleccion(
     prompt = (
         f"Opciones disponibles:\n{opciones_json}\n\nRespuesta del usuario:\n{texto}"
     )
-    if texto.strip().isdigit():
-        posicion = int(texto.strip())
-        if 1 <= posicion <= len(opciones):
-            prompt += (
-                "\n\nIndicación inequívoca: la respuesta contiene solo "
-                f"un número ({posicion}). Debes seleccionar la opción "
-                f"en la posición {posicion}, con sale_quantity: 1."
-            )
-
     result = _call_with_retries(
         lambda: _structured_chat(
             prompt,

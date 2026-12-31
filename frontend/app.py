@@ -103,8 +103,10 @@ def reset_conversation() -> None:
     st.session_state.pending_options = []
     st.session_state.pending_search_text = None
     st.session_state.selected_option = None
+    st.session_state.selected_quantity = 1
     st.session_state.selected_category = None
     st.session_state.selected_subcategory = None
+    st.session_state.celebrate = None
     st.session_state.basket = {}
     st.session_state.options_by_id = {}
     st.session_state.selection_cache = {}
@@ -137,7 +139,10 @@ def calculate_basket_total(
     total = Decimal("0")
 
     for option_id, quantity in basket.items():
-        product = options_by_id[option_id]["product"]
+        option = options_by_id.get(option_id)
+        if option is None:
+            continue
+        product = option["product"]
         unit_price = Decimal(str(product["precio"]))
         total += unit_price * quantity
 
@@ -166,7 +171,9 @@ def show_basket() -> None:
     )
 
     for option_id, quantity in basket.items():
-        option = st.session_state.options_by_id[option_id]
+        option = st.session_state.options_by_id.get(option_id)
+        if option is None:
+            continue
         product = option["product"]
         unit_price = product["precio"]
         subtotal = unit_price * quantity
@@ -691,6 +698,15 @@ def handle_selection(text: str) -> None:
     options_by_id = {
         option["option_id"]: option for option in st.session_state.pending_options
     }
+    if any(
+        selected_item.option_id not in options_by_id
+        for selected_item in selection.selections
+    ):
+        add_message(
+            "assistant",
+            "No pude asociar la selección con las opciones mostradas.",
+        )
+        st.stop()
     for selected_item in selection.selections:
         option = options_by_id[selected_item.option_id]
         current_quantity = st.session_state.basket.get(selected_item.option_id, 0)
@@ -755,7 +771,6 @@ def handle_product_search(text: str) -> None:
             st.session_state.selected_quantity = 1
         except ApiGatewayError as error:
             st.error(f"No pude procesar la petición: {error}")
-            st.session_state.messages.pop()
 
 
 def process_product_search(
@@ -773,14 +788,16 @@ def process_product_search(
 
 def process_chat_text(text: str) -> None:
     """Use chat messages to select when options are waiting, or search otherwise."""
-    st.session_state.selected_category = None
-    st.session_state.selected_subcategory = None
     add_message("user", text)
 
     if st.session_state.pending_options:
+        # El filtro elegido al principio sigue aplicando si el mensaje
+        # refina la búsqueda en vez de seleccionar.
         handle_selection(text)
         return
 
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
     handle_product_search(text)
 
 

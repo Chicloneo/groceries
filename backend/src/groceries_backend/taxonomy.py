@@ -27,4 +27,4 @@ def cargar_mapa_categoria_subcategoria() -> dict[str, list[str]]:
         subcategories = sorted(category_subcategories[category])
         mapa[category] = subcategories
 
-    return mapa
+    return {category: list(subcategories) for category, subcategories in mapa.items()}

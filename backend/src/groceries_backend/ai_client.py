@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 from typing import TypeVar
 
 from pydantic import BaseModel
 
+from .config import get_provider_name
 from .groq import _structured_chat as groq_structured_chat
 
 ResponseT = TypeVar("ResponseT", bound=BaseModel)
@@ -116,7 +116,7 @@ def structured_chat(
     system_prompt: str,
     response_model: type[ResponseT],
 ) -> ResponseT:
-    provider = os.getenv("AI_PROVIDER", "groq").strip().casefold()
+    provider = get_provider_name()
 
     if provider == "mock":
         if response_model.__name__ == "SelectionRequest":

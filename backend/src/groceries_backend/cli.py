@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+from .shopping.categorias import CATEGORIAS, SUBCATEGORIAS
 from .shopping.contracts import LLMError
 from .shopping.graph import app as shopping_graph
 
@@ -28,6 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _run_purchase(text: str, category: str | None, subcategory: str | None) -> int:
+    if category is not None and category not in CATEGORIAS:
+        raise ValueError(f"Categoría no válida: {category}")
+    if subcategory is not None and subcategory not in SUBCATEGORIAS:
+        raise ValueError(f"Subcategoría no válida: {subcategory}")
     result = shopping_graph.invoke(
         {
             "peticion_usuario": text,

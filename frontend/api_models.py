@@ -49,7 +49,7 @@ class ProductSelection(BaseModel):
     """Product option and quantity interpreted by the API."""
 
     option_id: str
-    sale_quantity: int
+    sale_quantity: int = Field(gt=0)
 
 
 class AnalyzeRequest(BaseModel):
@@ -76,7 +76,7 @@ class CatalogSearchResult(BaseModel):
         "no_matches",
         "options",
     ]
-    match_count: int = 0
+    match_count: int = Field(default=0, ge=0)
     clarification_question: str | None = None
     notice: str | None = None
     options: list[ProductOption] = Field(default_factory=list)

@@ -31,11 +31,14 @@ def search_products(
     subcategory: str | None,
 ) -> AnalyzeResponse:
     """Send a product search to ``/analyze`` and validate the response."""
-    request_data = AnalyzeRequest(
-        text=text,
-        category=category,
-        subcategory=subcategory,
-    )
+    try:
+        request_data = AnalyzeRequest(
+            text=text,
+            category=category,
+            subcategory=subcategory,
+        )
+    except ValidationError as error:
+        raise ApiGatewayError("La búsqueda no es válida.") from error
     response_data = _send_request(
         "POST",
         "/analyze",
@@ -55,7 +58,10 @@ def resolve_selection(
     options: list[dict[str, Any]],
 ) -> SelectionResponse:
     """Send a selection and its options to ``/selection``."""
-    request_data = SelectionBody(text=text, options=options)
+    try:
+        request_data = SelectionBody(text=text, options=options)
+    except ValidationError as error:
+        raise ApiGatewayError("La selección no es válida.") from error
     response_data = _send_request(
         "POST",
         "/selection",

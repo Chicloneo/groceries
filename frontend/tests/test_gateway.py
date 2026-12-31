@@ -50,3 +50,10 @@ def test_api_url_adds_http_scheme_for_render_internal_address():
     api_url = gateway._add_http_scheme("groceries-api:10000")
 
     assert api_url == "http://groceries-api:10000"
+
+
+def test_search_products_wraps_invalid_request_as_gateway_error():
+    import pytest
+
+    with pytest.raises(gateway.ApiGatewayError):
+        gateway.search_products("   ", None, None)

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -50,11 +51,10 @@ def _tokens(text: str) -> list[str]:
     ]
 
 
-def _load_catalog(path: str | Path) -> pd.DataFrame:
-    """Carga el CSV conservando los códigos postales como texto."""
+@lru_cache(maxsize=4)
+def _load_catalog_cached(path: str, mtime_ns: int, size: int) -> pd.DataFrame:
+    """Carga el CSV una vez por versión del archivo (mtime + tamaño)."""
     catalog_path = Path(path)
-    if not catalog_path.is_file():
-        raise FileNotFoundError(f"No existe el catálogo: {catalog_path}")
 
     frame = pd.read_csv(
         catalog_path,
@@ -85,6 +85,18 @@ def _load_catalog(path: str | Path) -> pd.DataFrame:
     return frame
 
 
+def _load_catalog(path: str | Path) -> pd.DataFrame:
+    """Devuelve el catálogo cacheado; relee solo si el CSV cambió."""
+    catalog_path = Path(path)
+    if not catalog_path.is_file():
+        raise FileNotFoundError(f"No existe el catálogo: {catalog_path}")
+    stat = catalog_path.stat()
+    frame = _load_catalog_cached(str(catalog_path), stat.st_mtime_ns, stat.st_size)
+    # Copia superficial: quien busca filtra/asigna columnas sin tocar
+    # el DataFrame cacheado compartido entre peticiones.
+    return frame.copy(deep=False)
+
+
 def _wants_cheapest(product: Producto) -> bool:
     """Detecta si el usuario pidió explícitamente la opción más barata."""
     text = " ".join(
@@ -93,7 +105,34 @@ def _wants_cheapest(product: Producto) -> bool:
     return bool(_CHEAPEST_WORDS.intersection(_tokens(text)))
 
 
-def _score_row(row: pd.Series, product: Producto) -> float:
+class _ProductQuery:
+    """Alternativas y detalles ya tokenizados para puntuar muchas filas."""
+
+    def __init__(self, product: Producto) -> None:
+        self.product = product
+        # Cada término de búsqueda es una alternativa (el intérprete
+        # genera sinónimos tal como los nombraría un supermercado):
+        # vale la que mejor encaje, no la suma de todas.
+        self.alternatives = [
+            tokens
+            for tokens in (
+                set(_tokens(term)) - _CHEAPEST_WORDS
+                for term in [product.pseudo_name, *product.search_terms]
+            )
+            if tokens
+        ]
+        self.feature_tokens = [
+            tokens
+            for tokens in (
+                [t for t in _tokens(feature) if t not in _CHEAPEST_WORDS]
+                for feature in product.features
+            )
+            if tokens
+        ]
+        self.normalized_pseudo_name = _normalize_text(product.pseudo_name)
+
+
+def _score_row(row: pd.Series, query: _ProductQuery) -> float:
     """Puntúa cuánto encaja una fila del catálogo con lo pedido.
 
     Devuelve 0 si ningún término principal aparece en el nombre: sin esa
@@ -102,14 +141,8 @@ def _score_row(row: pd.Series, product: Producto) -> float:
     name = _normalize_text(row["nombre"])
     name_and_format = f"{name} {_normalize_text(row['formato'])}"
 
-    # Cada término de búsqueda es una alternativa (el intérprete genera
-    # sinónimos tal como los nombraría un supermercado): vale la que
-    # mejor encaje, no la suma de todas.
-    alternatives = [
-        set(_tokens(term)) - _CHEAPEST_WORDS
-        for term in [product.pseudo_name, *product.search_terms]
-    ]
-    alternatives = [tokens for tokens in alternatives if tokens]
+    product = query.product
+    alternatives = query.alternatives
     if not alternatives:
         return 0.0
 
@@ -142,17 +175,12 @@ def _score_row(row: pd.Series, product: Producto) -> float:
 
     score = 3.0 * len(best_matched)
     # Frase completa en el nombre: señal fuerte de relevancia.
-    if _normalize_text(product.pseudo_name) in name:
+    if query.normalized_pseudo_name in name:
         score += 8.0
     score += 4.0 * best_coverage
 
-    for feature in product.features:
-        feature_tokens = [
-            token for token in _tokens(feature) if token not in _CHEAPEST_WORDS
-        ]
-        if feature_tokens and all(
-            token in name_and_format for token in feature_tokens
-        ):
+    for feature_tokens in query.feature_tokens:
+        if all(token in name_and_format for token in feature_tokens):
             score += 4.0
 
     # La categoría es una pista, no un filtro: suma si acierta y no
@@ -206,8 +234,9 @@ def search(
                     candidates["subcategoria"].eq(product.subcategoria)
                 ]
 
+        query = _ProductQuery(product)
         scored = candidates.assign(
-            _score=[_score_row(row, product) for _, row in candidates.iterrows()]
+            _score=[_score_row(row, query) for _, row in candidates.iterrows()]
         )
         matches = scored.loc[scored["_score"] > 0].drop_duplicates(
             subset=[column for column in frame.columns]

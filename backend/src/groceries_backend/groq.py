@@ -40,6 +40,8 @@ def _structured_chat(
         response_format={"type": "json_object"},
         timeout=20,
     )
+    if not response.choices:
+        raise LLMError("Groq devolvió una respuesta sin opciones.")
     content = response.choices[0].message.content
     if not content:
         raise LLMError("Groq devolvió una respuesta vacía.")
@@ -126,13 +128,23 @@ def _is_timeout(exc: Exception) -> bool:
     }
 
 
+def _max_attempts() -> int:
+    try:
+        attempts = int(os.getenv("LLM_MAX_ATTEMPTS", "3"))
+    except ValueError:
+        return 3
+    return min(5, max(1, attempts))
+
+
 def _call_with_retries(fn: Callable[[], ResponseT]) -> ResponseT:
-    attempts = max(1, int(os.getenv("LLM_MAX_ATTEMPTS", "3")))
+    attempts = _max_attempts()
     last: Exception | None = None
 
     for attempt in range(attempts):
         try:
             return fn()
+        except LLMError:
+            raise
         except (ValidationError, ValueError) as exc:
             last = exc
             log.warning(
@@ -158,7 +170,11 @@ def _call_with_retries(fn: Callable[[], ResponseT]) -> ResponseT:
                 if attempt < attempts - 1:
                     time.sleep(2**attempt)
             else:
-                raise
+                # Cualquier otro fallo del proveedor es un error de IA
+                # (503), no un 500 genérico del API.
+                raise LLMError(
+                    "El proveedor de IA no pudo procesar la petición."
+                ) from exc
 
     raise LLMError(
         f"Sin respuesta válida después de {attempts} intentos: {last}"

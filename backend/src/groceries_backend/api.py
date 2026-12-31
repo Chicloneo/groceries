@@ -90,6 +90,7 @@ async def handle_invalid_request(
             "error": "La petición contiene datos no válidos.",
             "request_id": request_id,
         },
+        headers={"X-Request-ID": request_id},
     )
 
 
@@ -107,6 +108,7 @@ async def handle_ai_error(request: Request, error: LLMError) -> JSONResponse:
             "error": "El proveedor de IA no pudo procesar la petición.",
             "request_id": request_id,
         },
+        headers={"X-Request-ID": request_id},
     )
 
 
@@ -126,6 +128,7 @@ async def handle_missing_file(
             "error": "Falta un archivo necesario para procesar la petición.",
             "request_id": request_id,
         },
+        headers={"X-Request-ID": request_id},
     )
 
 
@@ -145,6 +148,7 @@ async def handle_unexpected_error(
             "error": "No se pudo procesar la petición.",
             "request_id": request_id,
         },
+        headers={"X-Request-ID": request_id},
     )
 
 

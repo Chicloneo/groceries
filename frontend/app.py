@@ -4,7 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from basket_format import format_basket_list
+from basket_format import basket_summary_text, format_basket_list
 from gateway import (
     ApiGatewayError,
     get_taxonomy,
@@ -288,6 +288,41 @@ def show_header() -> None:
         icon=":material/storefront:",
         color="green",
     )
+
+
+def show_basket_summary() -> None:
+    """Resumen de la cesta siempre visible en el área principal.
+
+    En móvil el sidebar se colapsa tras el botón hamburguesa, así que
+    sin esto no se ven unidades ni total sin abrir el panel. Va fijo
+    (sticky) bajo la cabecera de Streamlit al hacer scroll, sin tapar
+    el chat ni los botones de opciones.
+    """
+    st.markdown(
+        """
+        <style>
+        div[data-testid="stElementContainer"]:has(
+            > div[class*="st-key-basket-summary"]
+        ) {
+            position: sticky;
+            top: 3.5rem;
+            z-index: 999;
+        }
+        div[class*="st-key-basket-summary"] {
+            background-color: var(
+                --st-background-color,
+                var(--background-color, #ffffff)
+            );
+            border-radius: 0.5rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    with st.container(border=True, key="basket-summary"):
+        st.markdown(
+            f"**{basket_summary_text(st.session_state.basket, st.session_state.options_by_id)}**"
+        )
 
 
 @st.cache_data(ttl="1h", show_spinner="Despertando a la API...")
@@ -831,6 +866,7 @@ st.session_state.celebrate = None
 
 show_sidebar()
 show_header()
+show_basket_summary()
 
 show_messages()
 # El buscador con filtros solo se muestra al principio: una vez empieza la

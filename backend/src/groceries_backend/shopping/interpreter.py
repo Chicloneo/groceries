@@ -18,7 +18,7 @@ Devuelve exactamente este JSON para una sola frase de compra:
     {
       "original_text": "Leche semidesnatada Hacendado 1 litro",
       "pseudo_name": "leche semidesnatada",
-      "search_terms": ["leche semidesnatada"],
+      "search_terms": ["leche semidesnatada", "leche semi"],
       "requested_quantity": 1,
       "requested_unit": "L",
       "features": ["Hacendado", "semidesnatada"],
@@ -39,6 +39,16 @@ En search_terms incluye de 2 a 4 alternativas: la descripción tal como la
 pediría el usuario y sinónimos tal como los nombraría un supermercado en
 su catálogo. Por ejemplo, para "pienso para perro":
 ["pienso perro", "comida perro", "alimento perro"].
+Cada alternativa debe conservar el contexto del producto (para quién o de
+qué tipo es): nunca una palabra genérica sola como "comida" o "alimento",
+que encajaría con cualquier cosa del catálogo.
+Si la frase nombra algo comprable, aunque sea coloquial, vago o no exista
+con ese nombre en un supermercado ("pienso mascotas perro", "algo para
+fregar"), devuelve siempre al menos un producto: nunca "products": [].
+Solo devuelve la lista vacía si la frase no pide ningún producto.
+Predice categoria y subcategoria cuando sean claras (por ejemplo,
+"pienso para perro" -> categoria "Mascotas", subcategoria "Perro"); si
+dudas, deja null en vez de inventar una.
 """
 
 
@@ -103,6 +113,24 @@ def parse_request(text: str) -> ShoppingRequest:
 
     # Conserva el texto original para rastrear cómo se interpretó la petición.
     payload = _cached_parse(normalized).model_copy(deep=True)
+    if not payload.products:
+        # Red de seguridad: si el modelo no extrae nada de una frase no
+        # vacía, se busca el texto tal cual en vez de responder que no
+        # hay productos concretos. La búsqueda ya puntúa contra nombre,
+        # categoría y subcategoría, así que «pienso mascotas perro»
+        # encaja con Mascotas/Perro aunque el nombre diga «Comida perro».
+        payload.products = [
+            Producto(
+                original_text=normalized,
+                pseudo_name=normalized,
+                search_terms=[normalized],
+                requested_quantity=None,
+                requested_unit=None,
+                features=[],
+                categoria=None,
+                subcategoria=None,
+            )
+        ]
     return ShoppingRequest(
         request=text,
         cp=CATALOG_POSTAL_CODE,

@@ -2,8 +2,13 @@
 
 import pytest
 
+from groceries_backend.shopping import interpreter
 from groceries_backend.shopping.catalog_search import search
-from groceries_backend.shopping.contracts import Producto, ShoppingRequest
+from groceries_backend.shopping.contracts import (
+    Producto,
+    ShoppingRequest,
+    _ShoppingRequestPayload,
+)
 from groceries_backend.shopping.selection import interpretar_seleccion
 
 
@@ -83,3 +88,88 @@ def test_deterministic_selection_patterns_do_not_need_ai(monkeypatch):
     result = interpretar_seleccion("2 unidades de la 5", options)
     assert result.selections[0].option_id.endswith("-5")
     assert result.selections[0].sale_quantity == 2
+
+
+@pytest.mark.integration
+def test_pienso_with_supermarket_synonyms_finds_dog_food():
+    result = search(
+        _request(
+            _product(
+                original_text="pienso mascotas perro",
+                pseudo_name="pienso perro",
+                search_terms=["pienso perro", "comida perro", "alimento perro"],
+                categoria="Mascotas",
+                subcategoria="Perro",
+            )
+        )
+    )[0]
+
+    assert result["status"] == "options"
+    assert "perro" in result["options"][0]["product"]["nombre"].casefold()
+    assert all(
+        option["product"]["subcategoria"] == "Perro"
+        for option in result["options"]
+    )
+
+
+@pytest.mark.integration
+def test_single_generic_word_alternative_does_not_pollute_results():
+    # «comida» a secas encajaría con bebé/gato; con alternativas con
+    # contexto presentes, la de una palabra se ignora.
+    result = search(
+        _request(
+            _product(
+                original_text="Quiero pienso para perro",
+                pseudo_name="pienso perro",
+                search_terms=["pienso perro", "comida perro", "comida"],
+            )
+        )
+    )[0]
+
+    assert result["status"] == "options"
+    assert all(
+        "perro" in option["product"]["nombre"].casefold()
+        for option in result["options"]
+    )
+
+
+@pytest.mark.integration
+def test_zero_matches_falls_back_to_predicted_subcategory():
+    # «pienso» no aparece en ningún nombre: la red de seguridad ofrece
+    # productos de la subcategoría predicha en vez de cero opciones.
+    result = search(
+        _request(
+            _product(
+                original_text="pienso",
+                pseudo_name="pienso",
+                search_terms=["pienso"],
+                categoria="Mascotas",
+                subcategoria="Perro",
+            )
+        )
+    )[0]
+
+    assert result["status"] == "options"
+    assert result["options"]
+    assert all(
+        option["product"]["subcategoria"] == "Perro"
+        for option in result["options"]
+    )
+
+
+def test_empty_interpretation_falls_back_to_raw_text(monkeypatch):
+    # Si el modelo devuelve products=[] para una frase comprable, se
+    # busca el texto tal cual en vez de «no hay productos concretos».
+    monkeypatch.setattr(
+        interpreter,
+        "structured_chat",
+        lambda *args, **kwargs: _ShoppingRequestPayload(products=[]),
+    )
+    interpreter._cached_parse.cache_clear()
+    try:
+        request = interpreter.parse_request("pienso mascotas perro")
+    finally:
+        interpreter._cached_parse.cache_clear()
+
+    assert len(request.products) == 1
+    assert request.products[0].pseudo_name == "pienso mascotas perro"

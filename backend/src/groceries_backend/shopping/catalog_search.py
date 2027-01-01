@@ -113,7 +113,7 @@ class _ProductQuery:
         # Cada término de búsqueda es una alternativa (el intérprete
         # genera sinónimos tal como los nombraría un supermercado):
         # vale la que mejor encaje, no la suma de todas.
-        self.alternatives = [
+        alternatives = [
             tokens
             for tokens in (
                 set(_tokens(term)) - _CHEAPEST_WORDS
@@ -121,6 +121,15 @@ class _ProductQuery:
             )
             if tokens
         ]
+        # Una alternativa de una sola palabra genérica («comida») anula
+        # la cobertura mínima: encaja al 100 % con cualquier producto que
+        # la contenga (bebé, gato…) aunque las demás alternativas pidan
+        # algo concreto («comida perro»). Si hay alternativas con
+        # contexto, las de una palabra sobran; si el usuario pidió una
+        # sola palabra («leche»), se conservan.
+        if any(len(tokens) >= 2 for tokens in alternatives):
+            alternatives = [t for t in alternatives if len(t) >= 2]
+        self.alternatives = alternatives
         self.feature_tokens = [
             tokens
             for tokens in (
@@ -167,11 +176,12 @@ def _score_row(row: pd.Series, query: _ProductQuery) -> float:
     # Cobertura mínima sobre la mejor alternativa: compartir una palabra
     # genérica («leche» en «leche semidesnatada») no basta para ser
     # candidato.
-    if best_coverage < 0.6 and max(len(t) for t in alternatives) >= 2:
-        # Con una sola palabra pedida («leche») la cobertura es 1 o 0;
-        # este corte solo aplica a peticiones de varias palabras.
-        if best_coverage < 1.0:
-            return 0.0
+    # Con una sola palabra pedida («leche») la cobertura es 1 o 0, así
+    # que este corte solo afecta a peticiones de varias palabras. (La
+    # versión anterior exigía en la práctica el 100 %: cualquier
+    # cobertura parcial menor que 1 devolvía 0.)
+    if best_coverage < 0.6:
+        return 0.0
 
     score = 3.0 * len(best_matched)
     # Frase completa en el nombre: señal fuerte de relevancia.
@@ -193,6 +203,49 @@ def _score_row(row: pd.Series, query: _ProductQuery) -> float:
     ):
         score += 3.0
     return score
+
+
+def _fallback_matches(
+    frame: pd.DataFrame, product: Producto, query: _ProductQuery
+) -> pd.DataFrame:
+    """Red de seguridad cuando ninguna alternativa encaja con el catálogo.
+
+    Si el intérprete predijo una subcategoría (o categoría) válida, se
+    ofrecen productos de ahí ordenados por palabras compartidas con el
+    nombre y precio por unidad: «pienso» a secas no aparece en ningún
+    nombre, pero dentro de Mascotas/Perro sí hay comida de perro que
+    mostrar. Es general (no depende de sinónimos concretos) y solo actúa
+    cuando la búsqueda normal da cero, así que no altera el ranking
+    habitual.
+    """
+    candidates = frame
+    if product.subcategoria is not None:
+        candidates = candidates.loc[
+            candidates["subcategoria"].eq(product.subcategoria)
+        ]
+    elif product.categoria is not None:
+        candidates = candidates.loc[candidates["categoria"].eq(product.categoria)]
+    else:
+        return candidates.iloc[0:0]
+    if candidates.empty:
+        return candidates
+
+    tokens = set().union(*query.alternatives) if query.alternatives else set()
+
+    def overlap(row: pd.Series) -> int:
+        name = _normalize_text(row["nombre"])
+        return sum(1 for token in tokens if token in name)
+
+    scored = candidates.assign(_score=[overlap(row) for _, row in candidates.iterrows()])
+    scored = scored.sort_values(
+        ["_score", "precio_por_", "precio", "nombre"],
+        ascending=[False, True, True, True],
+        kind="stable",
+        na_position="last",
+    )
+    return scored.drop_duplicates(
+        subset=[column for column in frame.columns]
+    ).reset_index(drop=True)
 
 
 def _serialize_option(row: pd.Series, option_id: str) -> dict[str, Any]:
@@ -257,6 +310,8 @@ def search(
                 na_position="last",
             )
         matches = matches.reset_index(drop=True)
+        if matches.empty and not taxonomy_only:
+            matches = _fallback_matches(frame, product, query)
 
         result: dict[str, Any] = {
             "request_product": product.model_dump(mode="json"),

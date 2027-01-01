@@ -1,5 +1,6 @@
 """Tests del formato en texto de la cesta (copiar/descargar y resumen)."""
 
+from datetime import datetime
 from decimal import Decimal
 
 from basket_format import (
@@ -33,16 +34,30 @@ def test_format_euros_uses_decimal_comma():
     assert format_euros(3.9) == "3,90 €"
 
 
-def test_format_basket_list_one_line_per_product_and_total():
+def test_format_basket_list_looks_like_a_supermarket_ticket():
     basket = {"busqueda-1-1": 1, "busqueda-2-1": 2}
 
-    assert format_basket_list(basket, OPTIONS) == (
-        "Lista de la compra\n"
-        "1 × Aceite de oliva virgen extra Hacendado (Garrafa 3 L) — 11,25 €\n"
-        "2 × Croissant relleno de crema al cacao Hacendado"
-        " (Paquete 9 ud. (375 g)) — 3,90 €\n"
-        "Total: 15,15 €"
+    ticket = format_basket_list(
+        basket, OPTIONS, now=datetime(2027, 1, 1, 15, 5)
     )
+
+    assert ticket == (
+        "              groceries.ai\n"
+        "            01/01/2027 15:05\n"
+        "----------------------------------------\n"
+        "1 × Aceite de oliva virgen extra\n"
+        "    Hacendado\n"
+        "    (Garrafa 3 L)                11,25 €\n"
+        "2 × Croissant relleno de crema al cacao\n"
+        "    Hacendado\n"
+        "    (Paquete 9 ud. (375 g))       3,90 €\n"
+        "----------------------------------------\n"
+        "TOTAL                            15,15 €\n"
+        "----------------------------------------\n"
+        "        ¡Gracias por tu compra!"
+    )
+    # Ninguna línea supera el ancho del ticket.
+    assert all(len(line) <= 40 for line in ticket.splitlines())
 
 
 def test_empty_basket_formats_to_empty_text():

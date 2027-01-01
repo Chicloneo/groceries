@@ -1,9 +1,15 @@
-"""Formato en texto de la cesta: lista para copiar/descargar y resumen.
+"""Formato en texto de la cesta: ticket para copiar/descargar y resumen.
 
 Lógica pura, sin Streamlit, para poder testearla sin levantar la app.
 """
 
+import textwrap
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+# Ancho del ticket en caracteres (texto monoespaciado).
+TICKET_WIDTH = 40
 
 
 def format_euros(amount: Decimal | float | int | str) -> str:
@@ -42,23 +48,55 @@ def basket_totals(
     return units, total
 
 
+def _price_line(left: str, price: str) -> str:
+    """Texto a la izquierda y precio alineado a la derecha del ticket."""
+    if len(left) + 1 + len(price) <= TICKET_WIDTH:
+        return left + price.rjust(TICKET_WIDTH - len(left))
+    return f"{left}\n{price.rjust(TICKET_WIDTH)}"
+
+
 def format_basket_list(
     basket: dict[str, int],
     options_by_id: dict[str, dict],
+    now: datetime | None = None,
 ) -> str:
-    """Lista de la compra en texto claro, lista para copiar o descargar."""
+    """Ticket de supermercado en texto monoespaciado, para copiar/descargar."""
     lines = _basket_lines(basket, options_by_id)
     if not lines:
         return ""
 
-    text_lines = ["Lista de la compra"]
+    if now is None:
+        now = datetime.now(ZoneInfo("Europe/Madrid"))
+
+    separator = "-" * TICKET_WIDTH
+    text_lines = [
+        "groceries.ai".center(TICKET_WIDTH).rstrip(),
+        now.strftime("%d/%m/%Y %H:%M").center(TICKET_WIDTH).rstrip(),
+        separator,
+    ]
     for quantity, product, subtotal in lines:
+        text_lines.extend(
+            textwrap.wrap(
+                f"{quantity} × {product['nombre']}",
+                width=TICKET_WIDTH,
+                subsequent_indent="    ",
+            )
+        )
         text_lines.append(
-            f"{quantity} × {product['nombre']} ({product['formato']})"
-            f" — {format_euros(subtotal)}"
+            _price_line(
+                f"    ({product['formato']})",
+                format_euros(subtotal),
+            )
         )
     _, total = basket_totals(basket, options_by_id)
-    text_lines.append(f"Total: {format_euros(total)}")
+    text_lines.extend(
+        [
+            separator,
+            _price_line("TOTAL", format_euros(total)),
+            separator,
+            "¡Gracias por tu compra!".center(TICKET_WIDTH).rstrip(),
+        ]
+    )
     return "\n".join(text_lines)
 
 

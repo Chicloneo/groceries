@@ -272,7 +272,7 @@ def show_header() -> None:
     )
 
 
-@st.cache_data(ttl="1h", show_spinner=False)
+@st.cache_data(ttl="1h", show_spinner="Despertando a la API...")
 def load_taxonomy() -> dict[str, list[str]]:
     """Cache the catalog filters returned by the backend."""
     return get_taxonomy()

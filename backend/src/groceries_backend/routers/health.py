@@ -49,8 +49,8 @@ def health(request: Request) -> HealthResponse:
         status = "degraded"
 
     return HealthResponse(
-        request_id="id_prueba",
-        # request_id=get_request_id(request),
+        # request_id="id_prueba",
+        request_id=get_request_id(request),
         status=status,
         checks=checks,
     )

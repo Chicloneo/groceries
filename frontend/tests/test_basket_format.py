@@ -7,6 +7,7 @@ from basket_format import (
     basket_summary_text,
     basket_totals,
     format_basket_list,
+    format_basket_pdf,
     format_euros,
 )
 
@@ -78,3 +79,28 @@ def test_summary_counts_units():
     basket = {"busqueda-1-1": 1, "busqueda-2-1": 2}
 
     assert basket_summary_text(basket, OPTIONS) == "🛒 3 productos · 15,15 €"
+
+
+def test_format_basket_pdf_is_a_supermarket_ticket():
+    basket = {"busqueda-1-1": 1, "busqueda-2-1": 2}
+
+    pdf = format_basket_pdf(basket, OPTIONS, now=datetime(2027, 1, 1, 15, 5))
+
+    assert pdf.startswith(b"%PDF")
+    assert pdf.rstrip().endswith(b"%%EOF")
+    # Papel estrecho de ticket: 80 mm = 226,77 pt de ancho.
+    assert b"/MediaBox [0 0 226.77 " in pdf
+    # El contenido va sin comprimir y en WinAnsi (cp1252).
+    text = pdf.decode("cp1252")
+    assert "groceries.ai" in text
+    assert "01/01/2027 15:05" in text
+    assert "Aceite de oliva virgen extra" in text
+    assert "Croissant relleno de crema al" in text
+    assert "TOTAL" in text
+    assert "15,15 €" in text
+    assert "¡Gracias por tu compra!" in text
+
+
+def test_empty_basket_formats_to_empty_pdf():
+    assert format_basket_pdf({}, OPTIONS) == b""
+    assert format_basket_pdf({"id-huerfano": 3}, OPTIONS) == b""

@@ -4,7 +4,11 @@ from pathlib import Path
 
 import streamlit as st
 
-from basket_format import basket_summary_text, format_basket_list
+from basket_format import (
+    basket_summary_text,
+    format_basket_list,
+    format_basket_pdf,
+)
 from gateway import (
     ApiGatewayError,
     get_taxonomy,
@@ -227,7 +231,8 @@ def show_basket() -> None:
     )
     st.metric("Total estimado", f"{basket_total:.2f} €", border=True)
 
-    # Salida de la cesta: copiar el ticket o descargarlo como .txt.
+    # Salida de la cesta: copiar el ticket en texto o descargarlo como
+    # PDF con aspecto de ticket de supermercado.
     # st.code trae su propio botón de copiar; Streamlit no tiene un
     # portapapeles nativo fiable.
     basket_list_text = format_basket_list(basket, st.session_state.options_by_id)
@@ -235,11 +240,11 @@ def show_basket() -> None:
         with st.expander("Copiar ticket", icon=":material/content_copy:"):
             st.code(basket_list_text, language=None)
         st.download_button(
-            "Descargar ticket (.txt)",
-            data=basket_list_text,
-            file_name="ticket-groceries.txt",
-            mime="text/plain",
-            key="download_basket_list",
+            "Descargar ticket (PDF)",
+            data=format_basket_pdf(basket, st.session_state.options_by_id),
+            file_name="ticket-groceries.pdf",
+            mime="application/pdf",
+            key="download_basket_pdf",
             icon=":material/download:",
             width="stretch",
         )

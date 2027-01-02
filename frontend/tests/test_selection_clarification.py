@@ -47,3 +47,10 @@ def test_ambiguous_selection_shows_fixed_message_not_generated_question():
     messages = [message["content"] for message in app.session_state["messages"]]
     assert "Selecciona la opción e indica unidades" in messages
     assert not any("pack o el brik" in message for message in messages)
+    # Tras la aclaración las mismas opciones siguen visibles y pulsables:
+    # si desaparecen, el usuario ya no puede tocar ninguna.
+    assert app.session_state["pending_options"] == [option]
+    option_keys = [
+        button.key for button in app.button if button.key.startswith("option-")
+    ]
+    assert option_keys == [f"option-{option['option_id']}"]

@@ -991,7 +991,9 @@ def handle_selection(text: str) -> None:
             handle_product_search(f"{pending_search} {text}", refining=True)
             return
         add_message("assistant", SELECTION_CLARIFICATION_MESSAGE)
-        st.stop()
+        # Sin st.stop(): el script tiene que llegar a show_option_buttons()
+        # para que las opciones sigan visibles y pulsables tras aclarar.
+        return
 
     options_by_id = {
         option["option_id"]: option for option in st.session_state.pending_options
@@ -1001,7 +1003,8 @@ def handle_selection(text: str) -> None:
         for selected_item in selection.selections
     ):
         add_message("assistant", SELECTION_CLARIFICATION_MESSAGE)
-        st.stop()
+        # Igual que arriba: return, no st.stop(), para repintar opciones.
+        return
     for selected_item in selection.selections:
         option = options_by_id[selected_item.option_id]
         current_quantity = st.session_state.basket.get(selected_item.option_id, 0)

@@ -59,7 +59,10 @@ def buscar_productos(estado: Estado) -> dict:
 
 def generar_respuesta(productos: list[dict[str, Any]]) -> str:
     if not productos:
-        return "No encontré productos concretos en tu petición."
+        return (
+            "No he pillado ningún producto en tu petición. "
+            "¿Qué echamos a la cesta?"
+        )
 
     lines = []
     for resultado in productos:
@@ -67,11 +70,11 @@ def generar_respuesta(productos: list[dict[str, Any]]) -> str:
         if status == "needs_clarification":
             lines.append(resultado["clarification_question"])
         elif status == "no_matches":
-            lines.append("No encontré coincidencias en el catálogo.")
+            lines.append("Eso no aparece por ningún pasillo del catálogo.")
         else:
             if resultado.get("notice"):
                 lines.append(resultado["notice"])
-            lines.append("Elige una de estas opciones. Indica el número:")
+            lines.append("¿Cuál te llevas? Dime el número:")
             for position, opcion in enumerate(resultado["options"], start=1):
                 producto = opcion["product"]
                 lines.append(

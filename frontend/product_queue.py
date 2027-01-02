@@ -70,22 +70,22 @@ def entry_announcement(entry: dict, position: int, total: int) -> str:
         if entry.get("notice"):
             lines.append(entry["notice"])
         if total > 1:
-            lines.append(f"Elige una opción para «{entry['label']}»:")
+            lines.append(f"Para «{entry['label']}», ¿cuál te llevas?")
         else:
-            lines.append("Elige una opción:")
+            lines.append("¿Cuál te llevas?")
     else:
         clarification = entry.get("clarification_question")
         if clarification:
             lines.append(clarification)
         else:
             lines.append(
-                f"No encontré coincidencias para «{entry['label']}» "
-                "en el catálogo."
+                f"«{entry['label']}» no aparece por ningún pasillo "
+                "del catálogo."
             )
         if total > 1:
             lines.append(
-                "Puedes describirlo de otra forma en el chat o "
-                "saltarlo con el botón «Saltar este producto»."
+                "Descríbelo de otra forma en el chat o déjalo pasar "
+                "con «Saltar este producto»."
             )
     return "\n\n".join(lines)
 

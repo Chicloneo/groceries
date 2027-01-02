@@ -80,7 +80,7 @@ def test_build_queue_keeps_product_without_options():
     # La cabecera «Producto 1 de 2» vive encima de los botones; el
     # anuncio no la repite (salía duplicada en el móvil).
     assert "Producto 1 de 2" not in announcement
-    assert "No encontré coincidencias" in announcement
+    assert "no aparece por ningún pasillo" in announcement
     assert "Saltar este producto" in announcement
 
 
@@ -170,7 +170,7 @@ def test_adding_current_product_advances_to_the_next_one():
     messages = [message["content"] for message in app.session_state["messages"]]
     # El avance se anuncia nombrando el producto, sin repetir la
     # cabecera «Producto 2 de 2» (esa va encima de los botones).
-    assert any("Elige una opción para «huevos»" in message for message in messages)
+    assert any("Para «huevos», ¿cuál te llevas?" in message for message in messages)
     assert not any("Producto 2 de 2" in message for message in messages)
     headers = [md.value for md in app.markdown if "Producto 2 de 2: huevos" in md.value]
     assert len(headers) == 1
@@ -187,7 +187,7 @@ def test_skip_button_advances_without_adding():
     pending = app.session_state["pending_options"]
     assert [option["product"]["nombre"] for option in pending] == ["Huevos camperos"]
     messages = [message["content"] for message in app.session_state["messages"]]
-    assert any("saltamos «leche»" in message for message in messages)
+    assert any("«leche» se queda en la estantería" in message for message in messages)
 
 
 def test_product_without_options_can_be_skipped():
@@ -228,7 +228,7 @@ def test_single_product_flow_has_no_progress_or_skip():
     assert app.session_state["pending_options"] == []
     assert app.session_state["queue_total"] == 0
     messages = [message["content"] for message in app.session_state["messages"]]
-    assert not any("repasado todos los productos" in message for message in messages)
+    assert not any("Lista repasada de principio a fin" in message for message in messages)
 
 
 def test_basket_pill_badge_counts_distinct_products():
@@ -262,11 +262,11 @@ def test_finishing_the_queue_clears_the_state():
     assert app.session_state["pending_options"] == []
     assert app.session_state["queue_total"] == 0
     messages = [message["content"] for message in app.session_state["messages"]]
-    assert any("repasado todos los productos" in message for message in messages)
+    assert any("Lista repasada de principio a fin" in message for message in messages)
 
 
 def test_announcement_does_not_repeat_the_progress_header():
     queue = _two_product_queue()
     announcement = product_queue.entry_announcement(queue[0], position=1, total=2)
     assert "Producto 1 de 2" not in announcement
-    assert "Elige una opción para «leche»" in announcement
+    assert "Para «leche», ¿cuál te llevas?" in announcement

@@ -38,7 +38,7 @@ def search_products(
             subcategory=subcategory,
         )
     except ValidationError as error:
-        raise ApiGatewayError("La búsqueda no es válida.") from error
+        raise ApiGatewayError("esa búsqueda no me ha cuadrado") from error
     response_data = _send_request(
         "POST",
         "/analyze",
@@ -49,7 +49,7 @@ def search_products(
         return AnalyzeResponse.model_validate(response_data)
     except ValidationError as error:
         raise ApiGatewayError(
-            "La API devolvió una respuesta de búsqueda no válida."
+            "la API ha respondido algo que no entiendo"
         ) from error
 
 
@@ -61,7 +61,7 @@ def resolve_selection(
     try:
         request_data = SelectionBody(text=text, options=options)
     except ValidationError as error:
-        raise ApiGatewayError("La selección no es válida.") from error
+        raise ApiGatewayError("esa selección no me ha cuadrado") from error
     response_data = _send_request(
         "POST",
         "/selection",
@@ -72,7 +72,7 @@ def resolve_selection(
         return SelectionResponse.model_validate(response_data)
     except ValidationError as error:
         raise ApiGatewayError(
-            "La API devolvió una respuesta de selección no válida."
+            "la API ha respondido algo que no entiendo"
         ) from error
 
 
@@ -83,9 +83,13 @@ def get_taxonomy() -> dict[str, list[str]]:
 
     for category, subcategories in response_data.items():
         if not isinstance(category, str) or not isinstance(subcategories, list):
-            raise ApiGatewayError("La API devolvió una taxonomía no válida.")
+            raise ApiGatewayError(
+                "la API ha devuelto unas categorías imposibles de leer"
+            )
         if not all(isinstance(subcategory, str) for subcategory in subcategories):
-            raise ApiGatewayError("La API devolvió una taxonomía no válida.")
+            raise ApiGatewayError(
+                "la API ha devuelto unas categorías imposibles de leer"
+            )
         taxonomy[category] = subcategories
 
     return taxonomy
@@ -136,14 +140,14 @@ def _send_request(
         )
     except requests.Timeout as error:
         raise ApiGatewayError(
-            "La API tardó demasiado en responder. Inténtalo de nuevo."
+            "la API se ha tomado su tiempo y no ha respondido"
         ) from error
     except requests.ConnectionError as error:
         raise ApiGatewayError(
-            "No se pudo conectar con la API. Comprueba que el backend esté iniciado."
+            "no he podido conectar con la API (¿está el backend despierto?)"
         ) from error
     except requests.RequestException as error:
-        raise ApiGatewayError("No se pudo completar la petición a la API.") from error
+        raise ApiGatewayError("la petición a la API se ha quedado a medias") from error
 
     try:
         response.raise_for_status()
@@ -155,11 +159,11 @@ def _send_request(
         response_data = response.json()
     except requests.exceptions.JSONDecodeError as error:
         raise ApiGatewayError(
-            "La API devolvió una respuesta que no es JSON."
+            "la API ha respondido en un idioma que no es JSON"
         ) from error
 
     if not isinstance(response_data, dict):
-        raise ApiGatewayError("La API devolvió una respuesta con formato no válido.")
+        raise ApiGatewayError("la API ha respondido con un formato raro")
 
     return response_data
 
@@ -167,7 +171,7 @@ def _send_request(
 def _get_http_error_message(response: requests.Response) -> str:
     """Return the API error message when the response includes one."""
     fallback_message = (
-        f"La API respondió con un error HTTP {response.status_code}."
+        f"la API ha respondido con un error HTTP {response.status_code}"
     )
 
     try:

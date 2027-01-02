@@ -204,5 +204,5 @@ def _call_with_retries(fn: Callable[[], ResponseT]) -> ResponseT:
             f"Sin respuesta válida después de {attempts} intentos: {last}"
         ) from last
     raise LLMError(
-        "El proveedor de IA no pudo procesar la petición."
+        "La IA se ha quedado pensando y no ha respondido."
     ) from last

@@ -336,8 +336,8 @@ def search(
 
         if len(matches) > MAX_OPTIONS:
             result["notice"] = (
-                "Estas son las opciones que mejor encajan; "
-                "dime marca o formato si quieres afinar."
+                "Te he traído las que mejor encajan; si quieres "
+                "afinar, dime marca o formato."
             )
 
         result["status"] = "options"

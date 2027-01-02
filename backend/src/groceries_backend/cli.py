@@ -17,9 +17,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     buy_parser = commands.add_parser(
         "buy",
-        help="Interpreta una petición y busca productos en el catálogo.",
+        help="Pídeme productos y te busco opciones en el catálogo.",
     )
-    buy_parser.add_argument("text", help="Petición de compra en lenguaje natural.")
+    buy_parser.add_argument("text", help="Lo que quieres comprar, con tus palabras.")
     buy_parser.add_argument("--category", help="Limita la búsqueda a una categoría.")
     buy_parser.add_argument(
         "--subcategory",
@@ -30,9 +30,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _run_purchase(text: str, category: str | None, subcategory: str | None) -> int:
     if category is not None and category not in CATEGORIAS:
-        raise ValueError(f"Categoría no válida: {category}")
+        raise ValueError(f"Esa categoría no está en el catálogo: {category}")
     if subcategory is not None and subcategory not in SUBCATEGORIAS:
-        raise ValueError(f"Subcategoría no válida: {subcategory}")
+        raise ValueError(f"Esa subcategoría no está en el catálogo: {subcategory}")
     result = shopping_graph.invoke(
         {
             "peticion_usuario": text,
@@ -53,10 +53,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "buy":
             return _run_purchase(args.text, args.category, args.subcategory)
     except (FileNotFoundError, LLMError, OSError, ValueError) as error:
-        print(f"Error: {error}", file=sys.stderr)
+        print(f"Uy: {error}", file=sys.stderr)
         return 2
 
-    print(f"Comando no reconocido: {args.command}", file=sys.stderr)
+    print(f"Ese comando no lo conozco: {args.command}", file=sys.stderr)
     return 2
 
 

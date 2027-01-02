@@ -40,7 +40,7 @@ def test_analyze_endpoint_rejects_empty_text_without_echoing_request():
     response = client.post("/analyze", json={"text": "   "})
 
     assert response.status_code == 422
-    assert response.json()["error"] == "La petición contiene datos no válidos."
+    assert response.json()["error"] == "Esa petición viene con datos que no me cuadran."
     assert "   " not in response.text
     assert response.headers["X-Request-ID"] == response.json()["request_id"]
 

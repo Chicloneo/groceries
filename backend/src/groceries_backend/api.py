@@ -47,7 +47,7 @@ logger = logging.getLogger("groceries_backend.api")
 
 app = FastAPI(
     title="groceries.ai API",
-    description="API de búsqueda y selección de productos del catálogo.",
+    description="La API que rastrea el catálogo para groceries.ai.",
     version="0.1.0",
 )
 
@@ -87,7 +87,7 @@ async def handle_invalid_request(
     return JSONResponse(
         status_code=422,
         content={
-            "error": "La petición contiene datos no válidos.",
+            "error": "Esa petición viene con datos que no me cuadran.",
             "request_id": request_id,
         },
         headers={"X-Request-ID": request_id},
@@ -105,7 +105,7 @@ async def handle_ai_error(request: Request, error: LLMError) -> JSONResponse:
     return JSONResponse(
         status_code=503,
         content={
-            "error": "El proveedor de IA no pudo procesar la petición.",
+            "error": "la IA se ha quedado pensando y no ha respondido",
             "request_id": request_id,
         },
         headers={"X-Request-ID": request_id},
@@ -125,7 +125,7 @@ async def handle_missing_file(
     return JSONResponse(
         status_code=503,
         content={
-            "error": "Falta un archivo necesario para procesar la petición.",
+            "error": "me falta un archivo para poder trabajar; no es cosa tuya",
             "request_id": request_id,
         },
         headers={"X-Request-ID": request_id},
@@ -145,7 +145,7 @@ async def handle_unexpected_error(
     return JSONResponse(
         status_code=500,
         content={
-            "error": "No se pudo procesar la petición.",
+            "error": "algo se ha roto por dentro; no es cosa tuya",
             "request_id": request_id,
         },
         headers={"X-Request-ID": request_id},

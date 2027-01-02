@@ -91,7 +91,7 @@ def rerank_options(result: dict[str, Any]) -> dict[str, Any]:
     # puede que ya no sean tantas.
     if updated.get("notice") and len(kept) < len(options):
         updated["notice"] = (
-            "Estas son las opciones que mejor encajan; "
-            "dime marca o formato si quieres afinar."
+            "Te he traído las que mejor encajan; si quieres "
+            "afinar, dime marca o formato."
         )
     return updated

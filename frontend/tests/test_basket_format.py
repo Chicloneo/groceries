@@ -55,7 +55,7 @@ def test_format_basket_list_looks_like_a_supermarket_ticket():
         "----------------------------------------\n"
         "TOTAL                            15,15 €\n"
         "----------------------------------------\n"
-        "        ¡Gracias por tu compra!"
+        "        ¡Gracias! Que aproveche."
     )
     # Ninguna línea supera el ancho del ticket.
     assert all(len(line) <= 40 for line in ticket.splitlines())
@@ -99,7 +99,7 @@ def test_format_basket_pdf_is_a_supermarket_ticket():
     assert "Croissant relleno de crema al" in text
     assert "TOTAL" in text
     assert "15,15 €" in text
-    assert "¡Gracias por tu compra!" in text
+    assert "¡Gracias! Que aproveche." in text
 
 
 def test_empty_basket_formats_to_empty_pdf():

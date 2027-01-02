@@ -144,11 +144,11 @@ def show_welcome_page() -> None:
         )
         st.title("¿Qué ponemos en la cesta?", text_alignment="center")
         st.markdown(
-            "Tu asistente inteligente para la compra de cada día",
+            "Te ayudo a llenar la cesta sin dar vueltas por los pasillos",
             text_alignment="center",
         )
         st.button(
-            "Comenzar",
+            "Vamos a la compra",
             key="start_shopping_button",
             type="primary",
             icon=":material/arrow_forward:",
@@ -156,7 +156,8 @@ def show_welcome_page() -> None:
             on_click=start_shopping,
         )
         st.markdown(
-            "*Puede que la API esté dormida 💤 ... Espera a que despierte :)*",
+            "*Si la API está echándose una siesta 💤, dale unos segundos "
+            "para desperezarse.*",
             text_alignment="center",
         )
 
@@ -237,8 +238,10 @@ def show_basket() -> None:
 
     if not basket:
         with st.container(border=True):
-            st.markdown(":material/add_shopping_cart: **Tu cesta está vacía**")
-            st.caption("Los productos que elijas aparecerán aquí.")
+            st.markdown(
+                ":material/add_shopping_cart: **Tu cesta espera su primer producto**"
+            )
+            st.caption("En cuanto elijas algo, aparecerá aquí haciendo sitio.")
 
         st.metric("Total estimado", "0.00 €", border=True)
         return
@@ -271,7 +274,7 @@ def show_basket() -> None:
                 ":material/delete:" if quantity == 1 else ":material/remove:"
             )
             decrease_help = (
-                "Eliminar el producto de la cesta"
+                "Sacar el producto de la cesta"
                 if quantity == 1
                 else "Quitar una unidad"
             )
@@ -313,7 +316,7 @@ def show_basket() -> None:
     # portapapeles nativo fiable.
     basket_list_text = format_basket_list(basket, st.session_state.options_by_id)
     if basket_list_text:
-        with st.expander("Copiar ticket", icon=":material/content_copy:"):
+        with st.expander("Copiar el ticket", icon=":material/content_copy:"):
             st.code(basket_list_text, language=None)
         st.download_button(
             "Descargar ticket (PDF)",
@@ -330,9 +333,9 @@ def show_sidebar() -> None:
     """Render suggested searches and the current basket."""
     with st.sidebar:
         st.image(str(LOGO_PATH), width=220, alt="groceries.ai")
-        st.caption("Tu compra, en una conversación")
+        st.caption("Tu compra, charlando")
 
-        with st.expander("Prueba una búsqueda", expanded=False):
+        with st.expander("¿Sin ideas? Prueba una de estas", expanded=False):
             for index, example in enumerate(EXAMPLES):
                 if st.button(
                     example,
@@ -358,11 +361,11 @@ def show_sidebar() -> None:
 def show_header() -> None:
     """Show the brand and explain the shopping assistant."""
     st.image(str(LOGO_PATH), width=310, alt="groceries.ai")
-    st.caption("Tu asistente inteligente para la compra de cada día")
+    st.caption("Te ayudo a llenar la cesta sin dar vueltas por los pasillos")
     st.title("¿Qué ponemos en la cesta?")
     st.markdown(
-        "Busca productos del catálogo con tus propias palabras y elige "
-        "las opciones que mejor encajan contigo."
+        "Pídeme lo que necesites con tus palabras y yo me encargo de "
+        "rastrear el catálogo."
     )
     st.badge(
         "Catálogo Mercadona · Madrid Centro",
@@ -476,7 +479,10 @@ def show_search_form() -> tuple[str, str, str, bool]:
         taxonomy = load_taxonomy()
     except ApiGatewayError as error:
         taxonomy = {}
-        st.error(f"No pude cargar las categorías del backend: {error}")
+        st.error(
+            f"Las categorías no han querido cargar ({error}). "
+            "Puedes buscar igual escribiendo abajo."
+        )
 
     category_column, subcategory_column = st.columns(2)
     with category_column:
@@ -502,11 +508,11 @@ def show_search_form() -> tuple[str, str, str, bool]:
     with st.form("product_search", clear_on_submit=False, border=True):
         product_text = st.text_input(
             "¿Qué producto buscas?",
-            placeholder="Por ejemplo: leche semidesnatada Hacendado de 1 litro",
+            placeholder="Ej.: leche semidesnatada Hacendado de 1 litro",
             label_visibility="visible",
         )
         submitted = st.form_submit_button(
-            "Buscar productos",
+            "Buscar en el catálogo",
             type="primary",
             icon=":material/search:",
             width="stretch",
@@ -546,13 +552,12 @@ def _strip_option_list(answer: str) -> str:
     # Mensaje genérico, sin cifras de coincidencias.
     text = re.sub(
         r"He encontrado \d+ opciones[^.]*\.( Te muestro las \d+ más relevantes;)?",
-        "Estas son las opciones que mejor encajan;",
+        "Te he traído las que mejor encajan;",
         text,
     )
     return text.replace(
-        "Elige una de estas opciones. Indica el número:",
-        "Elige una opción:",
-    )
+        "Elige una de estas opciones. Indica el número:", "¿Cuál te llevas?"
+    ).replace("¿Cuál te llevas? Dime el número:", "¿Cuál te llevas?")
 
 
 def select_option(option_id: str) -> None:
@@ -614,8 +619,8 @@ def _advance_to_next_product() -> None:
         st.session_state.messages.append(
             {
                 "role": "assistant",
-                "content": "Ya hemos repasado todos los productos de tu petición. "
-                "¿Necesitas algo más?",
+                "content": "¡Lista repasada de principio a fin! "
+                "¿Se te ocurre algo más o cerramos la cesta?",
             }
         )
 
@@ -628,7 +633,7 @@ def skip_current_product() -> None:
     st.session_state.messages.append(
         {
             "role": "assistant",
-            "content": f"Vale, saltamos «{queue[0]['label']}».",
+            "content": f"Vale, «{queue[0]['label']}» se queda en la estantería.",
         }
     )
     _advance_to_next_product()
@@ -659,10 +664,10 @@ def confirm_selected_option() -> None:
         {
             "role": "assistant",
             "content": (
-                "He añadido a tu cesta:\n\n"
+                "¡Dentro! Ya está en tu cesta:\n\n"
                 f"- {quantity} × {product['nombre']} ({product['formato']}) | "
                 f"{price:.2f} €/unidad | {price * quantity:.2f} €"
-                f"\n\n**Total cesta: {basket_total:.2f} €**"
+                f"\n\n**Total de la cesta: {basket_total:.2f} €**"
             ),
         }
     )
@@ -871,8 +876,8 @@ def show_option_buttons() -> None:
         )
         if not st.session_state.pending_options:
             st.warning(
-                f"No encontré coincidencias para «{queue[0]['label']}». "
-                "Descríbelo de otra forma en el chat o sáltalo."
+                f"«{queue[0]['label']}» se me ha escondido en el catálogo. "
+                "Descríbelo de otra forma en el chat o sáltalo y seguimos."
             )
     for position, option in enumerate(st.session_state.pending_options, start=1):
         product = option["product"]
@@ -938,7 +943,7 @@ def handle_selection(text: str) -> None:
     if selection is None:
         st.session_state.processing_selection = True
         try:
-            with st.spinner("Entendiendo tu elección..."):
+            with st.spinner("Apuntando tu elección..."):
                 selection = resolve_selection(
                     text,
                     st.session_state.pending_options,
@@ -950,9 +955,9 @@ def handle_selection(text: str) -> None:
             # o elegir con los botones: ni cesta ni cola se pierden.
             add_message(
                 "assistant",
-                "Ups, el proveedor de IA no pudo procesar tu elección "
-                f"({error}). Tu cesta y las opciones siguen como estaban: "
-                "vuelve a intentarlo o elige con los botones.",
+                "Uy, algo ha tropezado al apuntar tu elección "
+                f"({error}). Tu cesta y las opciones siguen intactas: "
+                "inténtalo otra vez o toca un botón.",
             )
             st.rerun()
 
@@ -973,7 +978,7 @@ def handle_selection(text: str) -> None:
             return
         clarification = (
             selection.clarification_question
-            or "¿Qué opción quieres y cuántas unidades?"
+            or "¿Cuál te llevas y cuántas unidades?"
         )
         add_message("assistant", clarification)
         st.stop()
@@ -987,7 +992,8 @@ def handle_selection(text: str) -> None:
     ):
         add_message(
             "assistant",
-            "No pude asociar la selección con las opciones mostradas.",
+            "Esa elección no me ha cuadrado con las opciones de arriba. "
+            "¿Me dices el número otra vez?",
         )
         st.stop()
     for selected_item in selection.selections:
@@ -1014,8 +1020,8 @@ def handle_selection(text: str) -> None:
             f"{product['precio']:.2f} €/unidad | {subtotal:.2f} €"
         )
 
-    response = "He añadido a tu cesta:\n\n" + "\n".join(response_lines)
-    response += f"\n\n**Total cesta: {basket_total:.2f} €**"
+    response = "¡Dentro! Ya está en tu cesta:\n\n" + "\n".join(response_lines)
+    response += f"\n\n**Total de la cesta: {basket_total:.2f} €**"
     add_message("assistant", response)
     _advance_to_next_product()
     st.rerun()
@@ -1029,7 +1035,7 @@ def handle_product_search(text: str, refining: bool = False) -> None:
     o saltarlo se avanza al siguiente. ``refining`` sustituye solo el
     producto actual y conserva el resto de la cola.
     """
-    with st.spinner("Buscando opciones para ti..."):
+    with st.spinner("Recorriendo los pasillos por ti..."):
         try:
             result = search_products(
                 text=text,
@@ -1093,8 +1099,8 @@ def handle_product_search(text: str, refining: bool = False) -> None:
                 else:
                     add_message(
                         "assistant",
-                        f"He preparado {st.session_state.queue_total} productos. "
-                        "Vamos uno a uno para que elijas cada uno.\n\n"
+                        f"He apuntado {st.session_state.queue_total} productos "
+                        "en la lista. Vamos uno a uno, sin agobios.\n\n"
                         + announcement,
                     )
             else:
@@ -1104,14 +1110,14 @@ def handle_product_search(text: str, refining: bool = False) -> None:
             # sigue pendiente y se puede reintentar tal cual.
             add_message(
                 "assistant",
-                "Ups, no pude procesar la petición: el proveedor de IA "
-                f"falló ({error}). Tu cesta no se ha perdido"
+                "Uy, algo ha tropezado por el camino "
+                f"({error}). Tu cesta sigue a salvo"
                 + (
-                    " y el producto que estábamos eligiendo sigue ahí."
+                    " y el producto que estábamos eligiendo sigue esperando."
                     if st.session_state.pending_queue
                     else "."
                 )
-                + " Vuelve a intentarlo en unos segundos.",
+                + " Dale otra oportunidad en unos segundos.",
             )
             st.rerun()
 
@@ -1181,11 +1187,11 @@ else:
     )
 
 if st.session_state.pending_options:
-    chat_placeholder = "Describe la opción que prefieres y la cantidad"
+    chat_placeholder = "Dime cuál te llevas y cuántas (o toca un botón)"
 elif st.session_state.pending_queue and st.session_state.queue_total > 1:
-    chat_placeholder = "Describe mejor este producto o sáltalo con el botón"
+    chat_placeholder = "Descríbelo de otra forma o sáltalo con el botón"
 else:
-    chat_placeholder = "¿Qué necesitas para tu compra?"
+    chat_placeholder = "¿Qué echamos a la cesta?"
 chat_text = st.chat_input(
     chat_placeholder,
     key="chat_input",
@@ -1199,7 +1205,9 @@ if pending_text:
 elif search_submitted:
     clean_product_text = product_text.strip()
     if not clean_product_text:
-        st.warning("Escribe el producto que quieres buscar.")
+        st.warning(
+            "Escribe primero qué quieres buscar, que no leo la mente (todavía)."
+        )
     else:
         process_product_search(
             clean_product_text,

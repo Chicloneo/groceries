@@ -20,6 +20,9 @@ Usa solo option_id que aparezcan en las opciones proporcionadas.
 sale_quantity cuenta unidades comerciales: botellas, cajas, paquetes o unidades.
 Si solo menciona una opción sin cantidad, sale_quantity es 1.
 No inventes precios ni totales.
+Si necesitas aclaración, escribe clarification_question en español, con
+tono cercano y un toque de humor ligero, sin pasarte: una sola pregunta
+breve que diga qué falta por saber.
 """
 
 
@@ -85,7 +88,10 @@ def interpretar_seleccion(
         return SelectionRequest(
             selections=[],
             needs_clarification=True,
-            clarification_question="No hay opciones pendientes para seleccionar.",
+            clarification_question=(
+                "Ahora mismo no hay nada esperando elección. "
+                "Pídeme un producto y nos ponemos."
+            ),
         )
 
     # Lo inequívoco se resuelve en Python siempre: enviar «3» al modelo solo
@@ -121,7 +127,8 @@ def interpretar_seleccion(
             selections=[],
             needs_clarification=True,
             clarification_question=(
-                "No pude asociar la selección con las opciones mostradas."
+                "Esa elección no me ha cuadrado con las opciones de arriba. "
+                "¿Me dices el número otra vez?"
             ),
         )
 
@@ -130,7 +137,8 @@ def interpretar_seleccion(
             selections=[],
             needs_clarification=True,
             clarification_question=(
-                "No pude asociar la selección con las opciones mostradas."
+                "Esa elección no me ha cuadrado con las opciones de arriba. "
+                "¿Me dices el número otra vez?"
             ),
         )
 

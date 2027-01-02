@@ -32,7 +32,7 @@ class AnalyzeRequest(BaseModel):
         if isinstance(value, str):
             value = value.strip() or None
         if value is not None and value not in CATEGORIAS:
-            raise ValueError("Categoría no válida.")
+            raise ValueError("Esa categoría no está en el catálogo.")
         return value
 
     @field_validator("subcategory", mode="before")
@@ -41,7 +41,7 @@ class AnalyzeRequest(BaseModel):
         if isinstance(value, str):
             value = value.strip() or None
         if value is not None and value not in SUBCATEGORIAS:
-            raise ValueError("Subcategoría no válida.")
+            raise ValueError("Esa subcategoría no está en el catálogo.")
         return value
 
 

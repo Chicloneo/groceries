@@ -96,7 +96,7 @@ def format_basket_list(
             separator,
             _price_line("TOTAL", format_euros(total)),
             separator,
-            "¡Gracias por tu compra!".center(TICKET_WIDTH).rstrip(),
+            "¡Gracias! Que aproveche.".center(TICKET_WIDTH).rstrip(),
         ]
     )
     return "\n".join(text_lines)
@@ -169,7 +169,7 @@ def format_basket_pdf(
     # ("separator", alto) / ("gap", alto) / ("barcode", código, alto)
     elements: list[tuple] = [
         ("text", "groceries.ai", True, 15.0, "center", 20.0),
-        ("text", "Tu compra, en una conversación", False, 7.5, "center", 11.0),
+        ("text", "Tu compra, charlando", False, 7.5, "center", 11.0),
         ("text", now.strftime("%d/%m/%Y %H:%M"), False, 8.5, "center", 13.0),
         ("separator", 8.0),
     ]
@@ -198,7 +198,7 @@ def format_basket_pdf(
             ("separator", 8.0),
             ("price", "TOTAL", format_euros(total), True, 11.0, 15.0),
             ("separator", 8.0),
-            ("text", "¡Gracias por tu compra!", False, 8.5, "center", 13.0),
+            ("text", "¡Gracias! Que aproveche.", False, 8.5, "center", 13.0),
             ("gap", 4.0),
             ("barcode", _barcode_code(now, total), 34.0),
         ]

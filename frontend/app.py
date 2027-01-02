@@ -959,15 +959,15 @@ def handle_selection(text: str) -> None:
                     text,
                     st.session_state.pending_options,
                 )
-        except ApiGatewayError as error:
+        except ApiGatewayError:
             st.session_state.processing_selection = False
             # El fallo queda en el historial (un st.error desaparece al
             # siguiente rerun) y las opciones siguen ahí para reintentar
             # o elegir con los botones: ni cesta ni cola se pierden.
             add_message(
                 "assistant",
-                "Uy, algo ha tropezado al apuntar tu elección "
-                f"({error}). Tu cesta y las opciones siguen intactas: "
+                "Uy, algo ha tropezado al apuntar tu elección. "
+                "Tu cesta y las opciones siguen intactas: "
                 "inténtalo otra vez o toca un botón.",
             )
             st.rerun()
@@ -1116,19 +1116,18 @@ def handle_product_search(text: str, refining: bool = False) -> None:
                     )
             else:
                 add_message("assistant", _strip_option_list(result.answer))
-        except ApiGatewayError as error:
+        except ApiGatewayError:
             # No se toca cesta ni cola: si había un producto pendiente,
             # sigue pendiente y se puede reintentar tal cual.
             add_message(
                 "assistant",
-                "Uy, algo ha tropezado por el camino "
-                f"({error}). Tu cesta sigue a salvo"
+                "Uy, algo ha tropezado por el camino. "
+                "Tu cesta sigue a salvo"
                 + (
-                    " y el producto que estábamos eligiendo sigue esperando."
+                    " y el producto que estábamos eligiendo sigue esperando"
                     if st.session_state.pending_queue
-                    else "."
-                )
-                + " Dale otra oportunidad en unos segundos.",
+                    else ""
+                ),
             )
             st.rerun()
 

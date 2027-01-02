@@ -1,16 +1,38 @@
 import importlib
 import re
+import sys
 from decimal import Decimal
 from pathlib import Path
 
 import streamlit as st
 
-# Streamlit Cloud recarga app.py en el mismo proceso tras un push:
-# los módulos locales ya importados pueden seguir cacheados en su
-# versión anterior, y un símbolo recién añadido tumbaría la app con
-# ImportError. invalidate_caches permite descubrir módulos nuevos
-# (p. ej. product_queue) sin reiniciar el proceso.
+# Streamlit Cloud recarga app.py en el mismo proceso tras un push,
+# pero los módulos locales ya importados quedan cacheados en
+# sys.modules en su versión anterior: así un símbolo recién añadido
+# tumbó la app con ImportError (basket_format) y un anuncio ya
+# corregido siguió saliendo duplicado en vivo (product_queue).
+# Para no depender de que el proceso se reinicie, en cada rerun se
+# recargan desde disco los módulos locales ya presentes, en orden
+# de dependencia (api_models antes que gateway, que lo importa).
+# Son módulos pequeños y sin estado propio (el estado vive en
+# st.session_state), así que recargarlos es barato y seguro.
+# invalidate_caches permite además descubrir módulos nuevos.
 importlib.invalidate_caches()
+for _local_module_name in (
+    "api_models",
+    "basket_format",
+    "product_queue",
+    "gateway",
+):
+    _local_module = sys.modules.get(_local_module_name)
+    if _local_module is not None:
+        try:
+            importlib.reload(_local_module)
+        except Exception:
+            # Despliegue a medias: seguir con la versión cacheada
+            # antes que tumbar la app; el siguiente rerun reintenta.
+            pass
+del _local_module_name, _local_module
 
 from basket_format import (
     basket_totals,
@@ -442,7 +464,7 @@ def show_basket_summary() -> None:
         )
 
 
-@st.cache_data(ttl="1h", show_spinner="Wake up Mr. API! 🗣🤖")
+@st.cache_data(ttl="1h", show_spinner="Wake up, Mr. API! 🗣🤖")
 def load_taxonomy() -> dict[str, list[str]]:
     """Cache the catalog filters returned by the backend."""
     return get_taxonomy()

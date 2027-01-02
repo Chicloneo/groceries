@@ -11,7 +11,7 @@ class FakeResponse:
         return {
             "request_id": "request-123",
             "provider": "mock",
-            "answer": "No he pillado ningún producto en tu petición.",
+            "answer": "No he encontrado ningún producto en tu petición.",
             "results": [],
         }
 

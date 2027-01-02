@@ -60,7 +60,7 @@ def buscar_productos(estado: Estado) -> dict:
 def generar_respuesta(productos: list[dict[str, Any]]) -> str:
     if not productos:
         return (
-            "No he pillado ningún producto en tu petición. "
+            "No he encontrado ningún producto en tu petición. "
             "¿Qué echamos a la cesta?"
         )
 
@@ -70,7 +70,7 @@ def generar_respuesta(productos: list[dict[str, Any]]) -> str:
         if status == "needs_clarification":
             lines.append(resultado["clarification_question"])
         elif status == "no_matches":
-            lines.append("Eso no aparece por ningún pasillo del catálogo.")
+            lines.append("Eso no aparece en ninguna estantería del supermercado.")
         else:
             if resultado.get("notice"):
                 lines.append(resultado["notice"])

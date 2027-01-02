@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Robot">
+  <!-- Robot a color propio: no depende de la fuente de emojis del dispositivo. -->
+  <rect x="60" y="6" width="8" height="18" rx="4" fill="#78909c"/>
+  <circle cx="64" cy="10" r="8" fill="#ef5350"/>
+  <rect x="8" y="52" width="14" height="34" rx="7" fill="#78909c"/>
+  <rect x="106" y="52" width="14" height="34" rx="7" fill="#78909c"/>
+  <rect x="18" y="24" width="92" height="88" rx="24" fill="#b0bec5"/>
+  <rect x="18" y="24" width="92" height="88" rx="24" fill="none" stroke="#607d8b" stroke-width="4"/>
+  <rect x="30" y="42" width="68" height="38" rx="16" fill="#eceff1"/>
+  <circle cx="50" cy="61" r="8" fill="#263238"/>
+  <circle cx="78" cy="61" r="8" fill="#263238"/>
+  <circle cx="53" cy="58" r="2.5" fill="#ffffff"/>
+  <circle cx="81" cy="58" r="2.5" fill="#ffffff"/>
+  <rect x="44" y="90" width="40" height="10" rx="5" fill="#546e7a"/>
+  <path d="M52 90v10M64 90v10M76 90v10" stroke="#eceff1" stroke-width="3"/>
+  <circle cx="34" cy="94" r="5" fill="#ffab91"/>
+  <circle cx="94" cy="94" r="5" fill="#ffab91"/>
+</svg>

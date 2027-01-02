@@ -79,8 +79,8 @@ def entry_announcement(entry: dict, position: int, total: int) -> str:
             lines.append(clarification)
         else:
             lines.append(
-                f"«{entry['label']}» no aparece por ningún pasillo "
-                "del catálogo."
+                f"«{entry['label']}» no aparece en ninguna estantería "
+                "del supermercado."
             )
         if total > 1:
             lines.append(

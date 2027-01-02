@@ -80,7 +80,7 @@ def test_build_queue_keeps_product_without_options():
     # La cabecera «Producto 1 de 2» vive encima de los botones; el
     # anuncio no la repite (salía duplicada en el móvil).
     assert "Producto 1 de 2" not in announcement
-    assert "no aparece por ningún pasillo" in announcement
+    assert "no aparece en ninguna estantería del supermercado" in announcement
     assert "Saltar este producto" in announcement
 
 

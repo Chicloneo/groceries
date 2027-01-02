@@ -125,7 +125,7 @@ async def handle_missing_file(
     return JSONResponse(
         status_code=503,
         content={
-            "error": "me falta un archivo para poder trabajar; no es cosa tuya",
+            "error": "me falta un archivo para poder trabajar; es cosa nuestra",
             "request_id": request_id,
         },
         headers={"X-Request-ID": request_id},
@@ -145,7 +145,7 @@ async def handle_unexpected_error(
     return JSONResponse(
         status_code=500,
         content={
-            "error": "algo se ha roto por dentro; no es cosa tuya",
+            "error": "algo se ha roto por dentro; es cosa nuestra",
             "request_id": request_id,
         },
         headers={"X-Request-ID": request_id},

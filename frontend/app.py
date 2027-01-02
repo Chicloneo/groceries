@@ -84,7 +84,11 @@ FRONTEND_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = FRONTEND_DIR / "assets"
 LOGO_PATH = ASSETS_DIR / "groceries-ai-logo.svg"
 USER_AVATAR_PATH = ASSETS_DIR / "bobbyboy.png"
-ASSISTANT_AVATAR_PATH = ASSETS_DIR / "bag.png"
+# Avatar del asistente: robot a color como imagen local. Con el emoji
+# 🤖 a secas, algunos dispositivos sin fuente de emojis a color lo
+# pintan como un icono de contorno monocromo.
+ASSISTANT_AVATAR_PATH = ASSETS_DIR / "robot.svg"
+PAGE_ICON_PATH = ASSETS_DIR / "bag.png"
 EXAMPLES = [
     "Aceite de oliva virgen extra Hacendado 1 litro",
     "Pizza carbonara",
@@ -93,7 +97,7 @@ EXAMPLES = [
 
 st.set_page_config(
     page_title="groceries.ai",
-    page_icon=str(ASSISTANT_AVATAR_PATH),
+    page_icon=str(PAGE_ICON_PATH),
     layout="centered",
 )
 
@@ -144,11 +148,11 @@ def show_welcome_page() -> None:
         )
         st.title("¿Qué ponemos en la cesta?", text_alignment="center")
         st.markdown(
-            "Te ayudo a llenar la cesta sin dar vueltas por los pasillos",
+            "Tu asistente inteligente para la compra de cada día",
             text_alignment="center",
         )
         st.button(
-            "Vamos a la compra",
+            "Comenzar",
             key="start_shopping_button",
             type="primary",
             icon=":material/arrow_forward:",
@@ -156,8 +160,7 @@ def show_welcome_page() -> None:
             on_click=start_shopping,
         )
         st.markdown(
-            "*Si la API está echándose una siesta 💤, dale unos segundos "
-            "para desperezarse.*",
+            "*Puede que la API esté echándose la siesta 💤*",
             text_alignment="center",
         )
 
@@ -361,11 +364,10 @@ def show_sidebar() -> None:
 def show_header() -> None:
     """Show the brand and explain the shopping assistant."""
     st.image(str(LOGO_PATH), width=310, alt="groceries.ai")
-    st.caption("Te ayudo a llenar la cesta sin dar vueltas por los pasillos")
+    st.caption("Tu asistente inteligente para la compra de cada día")
     st.title("¿Qué ponemos en la cesta?")
     st.markdown(
-        "Pídeme lo que necesites con tus palabras y yo me encargo de "
-        "rastrear el catálogo."
+        "Escribe qué quieres buscar, no leo la mente (todavía)."
     )
     st.badge(
         "Catálogo Mercadona · Madrid Centro",
@@ -467,7 +469,17 @@ def show_basket_summary() -> None:
         )
 
 
-@st.cache_data(ttl="1h", show_spinner="Wake up, Mr. API! 🗣🤖")
+# El robot va como imagen Twemoji en el markdown del spinner: el
+# emoji 🤖 a secas se veía como icono de contorno en dispositivos
+# sin fuente de emojis a color. El texto visible es el de siempre.
+@st.cache_data(
+    ttl="1h",
+    show_spinner=(
+        "Wake up, Mr. API! 🗣 "
+        "![🤖](https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2"
+        "/assets/svg/1f916.svg)"
+    ),
+)
 def load_taxonomy() -> dict[str, list[str]]:
     """Cache the catalog filters returned by the backend."""
     return get_taxonomy()
@@ -876,7 +888,8 @@ def show_option_buttons() -> None:
         )
         if not st.session_state.pending_options:
             st.warning(
-                f"«{queue[0]['label']}» se me ha escondido en el catálogo. "
+                f"«{queue[0]['label']}» no aparece en ninguna estantería "
+                "del supermercado. "
                 "Descríbelo de otra forma en el chat o sáltalo y seguimos."
             )
     for position, option in enumerate(st.session_state.pending_options, start=1):
@@ -1035,7 +1048,7 @@ def handle_product_search(text: str, refining: bool = False) -> None:
     o saltarlo se avanza al siguiente. ``refining`` sustituye solo el
     producto actual y conserva el resto de la cola.
     """
-    with st.spinner("Recorriendo los pasillos por ti..."):
+    with st.spinner("Buscando en los pasillos del supermercado"):
         try:
             result = search_products(
                 text=text,
@@ -1099,8 +1112,8 @@ def handle_product_search(text: str, refining: bool = False) -> None:
                 else:
                     add_message(
                         "assistant",
-                        f"He apuntado {st.session_state.queue_total} productos "
-                        "en la lista. Vamos uno a uno, sin agobios.\n\n"
+                        f"He preparado {st.session_state.queue_total} productos. "
+                        "Vamos uno a uno para que elijas cada uno.\n\n"
                         + announcement,
                     )
             else:
@@ -1206,7 +1219,7 @@ elif search_submitted:
     clean_product_text = product_text.strip()
     if not clean_product_text:
         st.warning(
-            "Escribe primero qué quieres buscar, que no leo la mente (todavía)."
+            "Primero escribe el producto, que la cesta no se llena sola."
         )
     else:
         process_product_search(

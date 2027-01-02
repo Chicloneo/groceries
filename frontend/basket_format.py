@@ -102,14 +102,20 @@ def format_basket_list(
     return "\n".join(text_lines)
 
 
-def basket_summary_text(
+def basket_distinct_count(
     basket: dict[str, int],
     options_by_id: dict[str, dict],
-) -> str:
-    """Resumen de una línea: ``🛒 3 productos · 13,20 €``."""
-    units, total = basket_totals(basket, options_by_id)
-    product_label = "producto" if units == 1 else "productos"
-    return f"🛒 {units} {product_label} · {format_euros(total)}"
+) -> int:
+    """Productos distintos en la cesta (líneas, no unidades).
+
+    Es el número del badge de la pastilla flotante: 2 unidades del
+    mismo producto cuentan como 1. Los ids huérfanos no cuentan.
+    """
+    return sum(
+        1
+        for option_id, quantity in basket.items()
+        if quantity > 0 and option_id in options_by_id
+    )
 
 
 # --- Ticket en PDF -------------------------------------------------------

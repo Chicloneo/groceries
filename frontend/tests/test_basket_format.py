@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from basket_format import (
-    basket_summary_text,
+    basket_distinct_count,
     basket_totals,
     format_basket_list,
     format_basket_pdf,
@@ -64,7 +64,7 @@ def test_format_basket_list_looks_like_a_supermarket_ticket():
 def test_empty_basket_formats_to_empty_text():
     assert format_basket_list({}, OPTIONS) == ""
     assert basket_totals({}, OPTIONS) == (0, Decimal("0"))
-    assert basket_summary_text({}, OPTIONS) == "🛒 0 productos · 0,00 €"
+    assert basket_distinct_count({}, OPTIONS) == 0
 
 
 def test_orphan_ids_are_ignored():
@@ -72,13 +72,14 @@ def test_orphan_ids_are_ignored():
 
     assert basket_totals(basket, OPTIONS) == (1, Decimal("11.25"))
     assert "id-huerfano" not in format_basket_list(basket, OPTIONS)
-    assert basket_summary_text(basket, OPTIONS) == "🛒 1 producto · 11,25 €"
+    assert basket_distinct_count(basket, OPTIONS) == 1
 
 
-def test_summary_counts_units():
+def test_badge_counts_distinct_products_not_units():
+    # 2 unidades del mismo producto cuentan como 1 en el badge.
+    assert basket_distinct_count({"busqueda-1-1": 2}, OPTIONS) == 1
     basket = {"busqueda-1-1": 1, "busqueda-2-1": 2}
-
-    assert basket_summary_text(basket, OPTIONS) == "🛒 3 productos · 15,15 €"
+    assert basket_distinct_count(basket, OPTIONS) == 2
 
 
 def test_format_basket_pdf_is_a_supermarket_ticket():

@@ -5,15 +5,24 @@ from pathlib import Path
 import streamlit as st
 
 from basket_format import (
-    basket_summary_text,
+    basket_distinct_count,
+    basket_totals,
     format_basket_list,
     format_basket_pdf,
+    format_euros,
 )
 from gateway import (
     ApiGatewayError,
     get_taxonomy,
     resolve_selection,
     search_products,
+)
+from product_queue import (
+    advance_queue,
+    build_queue,
+    entry_announcement,
+    progress_text,
+    replace_current,
 )
 
 FRONTEND_DIR = Path(__file__).resolve().parent
@@ -42,6 +51,12 @@ def initialize_session_state() -> None:
         "pending_text": None,
         "pending_options": [],
         "pending_search_text": None,
+        # Cola multiproducto: entradas que quedan por elegir (la
+        # primera es el producto actual), total de la petición y
+        # posición del actual para el «Producto X de Y».
+        "pending_queue": [],
+        "queue_total": 0,
+        "queue_position": 0,
         "selected_option": None,
         "selected_quantity": 1,
         "selected_category": None,
@@ -96,6 +111,9 @@ def reset_example_state() -> None:
     st.session_state.selected_category = None
     st.session_state.selected_subcategory = None
     st.session_state.pending_search_text = None
+    st.session_state.pending_queue = []
+    st.session_state.queue_total = 0
+    st.session_state.queue_position = 0
     st.session_state.selected_option = None
     st.session_state.selected_quantity = 1
     st.session_state.processing_selection = False
@@ -107,6 +125,9 @@ def reset_conversation() -> None:
     st.session_state.pending_text = None
     st.session_state.pending_options = []
     st.session_state.pending_search_text = None
+    st.session_state.pending_queue = []
+    st.session_state.queue_total = 0
+    st.session_state.queue_position = 0
     st.session_state.selected_option = None
     st.session_state.selected_quantity = 1
     st.session_state.selected_category = None
@@ -296,37 +317,95 @@ def show_header() -> None:
 
 
 def show_basket_summary() -> None:
-    """Resumen de la cesta siempre visible en el área principal.
+    """Pastilla flotante de la cesta: 🛒 con badge y total.
 
     En móvil el sidebar se colapsa tras el botón hamburguesa, así que
-    sin esto no se ven unidades ni total sin abrir el panel. Va fijo
-    (sticky) bajo la cabecera de Streamlit al hacer scroll, sin tapar
-    el chat ni los botones de opciones.
+    sin esto no se ve la cesta sin abrir el panel. Va ``fixed`` bajo
+    la cabecera de Streamlit, arriba a la derecha: el botón de abrir
+    el sidebar queda a la izquierda y el chat input abajo, así que no
+    tapa ninguno de los dos. El badge cuenta productos distintos
+    (líneas de cesta), no unidades. ``pointer-events: none`` para que
+    nunca bloquee un botón de opciones que pase por debajo al hacer
+    scroll. El sticky anterior no se quedaba fijo en la app en vivo;
+    con ``fixed`` sobre el propio contenedor con key no depende de
+    la estructura de ancestros que genere Streamlit.
     """
+    distinct = basket_distinct_count(
+        st.session_state.basket,
+        st.session_state.options_by_id,
+    )
+    _, total = basket_totals(
+        st.session_state.basket,
+        st.session_state.options_by_id,
+    )
     st.markdown(
         """
         <style>
-        div[data-testid="stElementContainer"]:has(
-            > div[class*="st-key-basket-summary"]
-        ) {
-            position: sticky;
-            top: 3.5rem;
-            z-index: 999;
-        }
         div[class*="st-key-basket-summary"] {
-            background-color: var(
-                --st-background-color,
-                var(--background-color, #ffffff)
-            );
-            border-radius: 0.5rem;
+            position: fixed;
+            top: 4.5rem;
+            right: 1rem;
+            z-index: 1000;
+            width: fit-content;
+            pointer-events: none;
+        }
+        div[class*="st-key-basket-summary"] p {
+            margin: 0;
+        }
+        .basket-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            background-color: var(--st-secondary-background-color, #ffffff);
+            border: 1px solid var(--st-border-color, #d3e2d6);
+            border-radius: 999px;
+            box-shadow: 0 2px 10px rgba(24, 51, 41, 0.18);
+            padding: 0.35rem 0.85rem 0.35rem 0.7rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .basket-pill-cart {
+            position: relative;
+            font-size: 1.15rem;
+            line-height: 1;
+        }
+        .basket-pill-badge {
+            position: absolute;
+            top: -0.55rem;
+            right: -0.7rem;
+            min-width: 1.15rem;
+            height: 1.15rem;
+            padding: 0 0.25rem;
+            border-radius: 999px;
+            background-color: var(--st-primary-color, #007a3d);
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            line-height: 1.15rem;
+            text-align: center;
+        }
+        @media (max-width: 640px) {
+            div[class*="st-key-basket-summary"] {
+                top: 4.25rem;
+                right: 0.75rem;
+            }
+            .basket-pill {
+                padding: 0.3rem 0.7rem 0.3rem 0.6rem;
+                font-size: 0.95rem;
+            }
         }
         </style>
         """,
         unsafe_allow_html=True,
     )
-    with st.container(border=True, key="basket-summary"):
+    with st.container(key="basket-summary"):
         st.markdown(
-            f"**{basket_summary_text(st.session_state.basket, st.session_state.options_by_id)}**"
+            '<span class="basket-pill" '
+            f'title="{distinct} productos distintos en la cesta">'
+            '<span class="basket-pill-cart">🛒'
+            f'<span class="basket-pill-badge">{distinct}</span></span>'
+            f"<span>· {format_euros(total)}</span></span>",
+            unsafe_allow_html=True,
         )
 
 
@@ -434,6 +513,72 @@ def change_selected_quantity(delta: int) -> None:
     )
 
 
+def _sync_current_entry() -> None:
+    """Refleja el producto actual de la cola en las opciones pendientes."""
+    queue = st.session_state.pending_queue
+    entry = queue[0] if queue else None
+    st.session_state.pending_options = entry["options"] if entry else []
+    if entry and (entry["options"] or st.session_state.queue_total > 1):
+        # Texto de este producto, para que refinar por chat no
+        # vuelva a pedir los demás productos de la cola.
+        st.session_state.pending_search_text = entry["search_text"]
+    else:
+        st.session_state.pending_search_text = None
+    st.session_state.selected_option = None
+    st.session_state.selected_quantity = 1
+
+
+def _advance_to_next_product() -> None:
+    """Pasa al siguiente producto de la cola, o la cierra si era el último."""
+    was_multi = st.session_state.queue_total > 1
+    st.session_state.pending_queue = advance_queue(st.session_state.pending_queue)
+    if st.session_state.pending_queue:
+        st.session_state.queue_position += 1
+        _sync_current_entry()
+        entry = st.session_state.pending_queue[0]
+        st.session_state.messages.append(
+            {
+                "role": "assistant",
+                "content": entry_announcement(
+                    entry,
+                    st.session_state.queue_position,
+                    st.session_state.queue_total,
+                ),
+            }
+        )
+        return
+    st.session_state.pending_options = []
+    st.session_state.pending_search_text = None
+    st.session_state.queue_total = 0
+    st.session_state.queue_position = 0
+    st.session_state.selected_option = None
+    st.session_state.selected_quantity = 1
+    st.session_state.selected_category = None
+    st.session_state.selected_subcategory = None
+    if was_multi:
+        st.session_state.messages.append(
+            {
+                "role": "assistant",
+                "content": "Ya hemos repasado todos los productos de tu petición. "
+                "¿Necesitas algo más?",
+            }
+        )
+
+
+def skip_current_product() -> None:
+    """Salta el producto actual sin añadirlo y avanza en la cola."""
+    queue = st.session_state.pending_queue
+    if not queue:
+        return
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": f"Vale, saltamos «{queue[0]['label']}».",
+        }
+    )
+    _advance_to_next_product()
+
+
 def confirm_selected_option() -> None:
     """Añade a la cesta la opción marcada con la cantidad elegida."""
     option_id = st.session_state.selected_option
@@ -466,12 +611,9 @@ def confirm_selected_option() -> None:
             ),
         }
     )
-    st.session_state.pending_options = []
-    st.session_state.pending_search_text = None
-    st.session_state.selected_option = None
-    st.session_state.selected_quantity = 1
-    st.session_state.selected_category = None
-    st.session_state.selected_subcategory = None
+    # Con un solo producto esto limpia el estado como antes; con
+    # varios, avanza automáticamente al siguiente de la cola.
+    _advance_to_next_product()
 
 
 _EMOJI_SUBCATEGORIA = {
@@ -666,6 +808,17 @@ def show_option_buttons() -> None:
         """,
         unsafe_allow_html=True,
     )
+    queue = st.session_state.pending_queue
+    is_multi = st.session_state.queue_total > 1 and bool(queue)
+    if is_multi:
+        st.markdown(
+            f"**{progress_text(st.session_state.queue_position, st.session_state.queue_total, queue[0]['label'])}**"
+        )
+        if not st.session_state.pending_options:
+            st.warning(
+                f"No encontré coincidencias para «{queue[0]['label']}». "
+                "Descríbelo de otra forma en el chat o sáltalo."
+            )
     for position, option in enumerate(st.session_state.pending_options, start=1):
         product = option["product"]
         is_selected = st.session_state.selected_option == option["option_id"]
@@ -709,6 +862,14 @@ def show_option_buttons() -> None:
                 width="stretch",
                 on_click=confirm_selected_option,
             )
+    if is_multi:
+        st.button(
+            "Saltar este producto",
+            key="skip-current-product",
+            icon=":material/skip_next:",
+            width="stretch",
+            on_click=skip_current_product,
+        )
 
 
 def handle_selection(text: str) -> None:
@@ -744,7 +905,8 @@ def handle_selection(text: str) -> None:
         # la búsqueda pendiente y se fusiona con el pedido original.
         pending_search = st.session_state.pending_search_text
         if pending_search and len(text.split()) >= 2:
-            handle_product_search(f"{pending_search} {text}")
+            # Refinar aplica solo al producto actual; la cola se conserva.
+            handle_product_search(f"{pending_search} {text}", refining=True)
             return
         clarification = (
             selection.clarification_question
@@ -792,15 +954,18 @@ def handle_selection(text: str) -> None:
     response = "He añadido a tu cesta:\n\n" + "\n".join(response_lines)
     response += f"\n\n**Total cesta: {basket_total:.2f} €**"
     add_message("assistant", response)
-    st.session_state.pending_options = []
-    st.session_state.pending_search_text = None
-    st.session_state.selected_category = None
-    st.session_state.selected_subcategory = None
+    _advance_to_next_product()
     st.rerun()
 
 
-def handle_product_search(text: str) -> None:
-    """Search the catalog and store the results for the next turn."""
+def handle_product_search(text: str, refining: bool = False) -> None:
+    """Search the catalog and store the results for the next turn.
+
+    Con varios productos se monta una cola y solo se muestran las
+    opciones del producto actual (hasta 5 por producto); al añadirlo
+    o saltarlo se avanza al siguiente. ``refining`` sustituye solo el
+    producto actual y conserva el resto de la cola.
+    """
     with st.spinner("Buscando opciones para ti..."):
         try:
             result = search_products(
@@ -808,25 +973,69 @@ def handle_product_search(text: str) -> None:
                 category=st.session_state.selected_category,
                 subcategory=st.session_state.selected_subcategory,
             )
-            add_message("assistant", _strip_option_list(result.answer))
 
             # El backend numera las opciones desde 1 en cada búsqueda;
             # sin un prefijo único por búsqueda, la segunda pisaría la
             # primera en la cesta (mismo option_id).
             st.session_state.search_counter += 1
             prefix = f"busqueda-{st.session_state.search_counter}-"
-            options = []
-            for search_result in result.results:
-                for option in search_result.options:
-                    option_data = option.model_dump(mode="json", by_alias=True)
-                    option_data["option_id"] = prefix + option_data["option_id"]
-                    options.append(option_data)
+            entries = build_queue(
+                [
+                    search_result.model_dump(mode="json", by_alias=True)
+                    for search_result in result.results
+                ],
+                prefix,
+            )
 
-            # Máximo 5 opciones en pantalla, aunque el backend devuelva más.
-            st.session_state.pending_options = options[:5]
-            st.session_state.pending_search_text = text if options else None
-            st.session_state.selected_option = None
-            st.session_state.selected_quantity = 1
+            if refining and st.session_state.pending_queue:
+                if not entries:
+                    # El refinamiento no devolvió productos: el actual
+                    # queda sin opciones, pero la cola no se pierde.
+                    current = st.session_state.pending_queue[0]
+                    entries = [
+                        {
+                            **current,
+                            "status": "no_matches",
+                            "notice": None,
+                            "clarification_question": None,
+                            "options": [],
+                        }
+                    ]
+                st.session_state.queue_total += len(entries) - 1
+                st.session_state.pending_queue = replace_current(
+                    st.session_state.pending_queue,
+                    entries,
+                )
+            else:
+                st.session_state.pending_queue = entries
+                st.session_state.queue_total = len(entries)
+                st.session_state.queue_position = 1 if entries else 0
+
+            _sync_current_entry()
+            if st.session_state.queue_total == 1 and st.session_state.pending_options:
+                # Un solo producto: como hasta ahora, refinar fusiona
+                # con el texto completo de la petición.
+                st.session_state.pending_search_text = text
+            elif refining and st.session_state.queue_total > 1:
+                st.session_state.pending_search_text = text
+
+            if st.session_state.queue_total > 1:
+                announcement = entry_announcement(
+                    st.session_state.pending_queue[0],
+                    st.session_state.queue_position,
+                    st.session_state.queue_total,
+                )
+                if refining:
+                    add_message("assistant", announcement)
+                else:
+                    add_message(
+                        "assistant",
+                        f"He preparado {st.session_state.queue_total} productos. "
+                        "Vamos uno a uno para que elijas cada uno.\n\n"
+                        + announcement,
+                    )
+            else:
+                add_message("assistant", _strip_option_list(result.answer))
         except ApiGatewayError as error:
             st.error(f"No pude procesar la petición: {error}")
 
@@ -841,6 +1050,9 @@ def process_product_search(
     st.session_state.selected_subcategory = subcategory or None
     add_message("user", text)
     st.session_state.pending_options = []
+    st.session_state.pending_queue = []
+    st.session_state.queue_total = 0
+    st.session_state.queue_position = 0
     handle_product_search(text)
 
 
@@ -852,6 +1064,14 @@ def process_chat_text(text: str) -> None:
         # El filtro elegido al principio sigue aplicando si el mensaje
         # refina la búsqueda en vez de seleccionar.
         handle_selection(text)
+        return
+
+    if st.session_state.pending_queue and st.session_state.queue_total > 1:
+        # Producto actual sin opciones: el mensaje lo describe de
+        # otra forma y refina solo ese producto, sin perder la cola.
+        pending_search = st.session_state.pending_search_text
+        refined_text = f"{pending_search} {text}" if pending_search else text
+        handle_product_search(refined_text, refining=True)
         return
 
     st.session_state.selected_category = None
@@ -885,11 +1105,12 @@ else:
         show_search_form()
     )
 
-chat_placeholder = (
-    "Describe la opción que prefieres y la cantidad"
-    if st.session_state.pending_options
-    else "¿Qué necesitas para tu compra?"
-)
+if st.session_state.pending_options:
+    chat_placeholder = "Describe la opción que prefieres y la cantidad"
+elif st.session_state.pending_queue and st.session_state.queue_total > 1:
+    chat_placeholder = "Describe mejor este producto o sáltalo con el botón"
+else:
+    chat_placeholder = "¿Qué necesitas para tu compra?"
 chat_text = st.chat_input(
     chat_placeholder,
     key="chat_input",

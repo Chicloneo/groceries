@@ -50,9 +50,7 @@ except ImportError:
     import basket_format as _basket_format
 
     importlib.reload(_basket_format)
-    basket_distinct_count = getattr(
-        _basket_format, "basket_distinct_count", None
-    )
+    basket_distinct_count = getattr(_basket_format, "basket_distinct_count", None)
     if basket_distinct_count is None:
 
         def basket_distinct_count(
@@ -65,6 +63,7 @@ except ImportError:
                 for option_id, quantity in basket.items()
                 if quantity > 0 and option_id in options_by_id
             )
+
 
 from gateway import (
     ApiGatewayError,
@@ -367,9 +366,7 @@ def show_header() -> None:
     st.image(str(LOGO_PATH), width=310, alt="groceries.ai")
     st.caption("Tu asistente inteligente para la compra de cada día")
     st.title("¿Qué ponemos en la cesta?")
-    st.markdown(
-        "Escribe qué quieres buscar, no leo la mente (todavía)."
-    )
+    st.markdown("Escribe qué quieres buscar, no leo la mente (todavía).")
     st.badge(
         "Catálogo Mercadona · Madrid Centro",
         icon=":material/storefront:",
@@ -1109,8 +1106,7 @@ def handle_product_search(text: str, refining: bool = False) -> None:
                     add_message(
                         "assistant",
                         f"He preparado {st.session_state.queue_total} productos. "
-                        "Vamos uno a uno para que elijas cada uno.\n\n"
-                        + announcement,
+                        "Vamos uno a uno.\n\n" + announcement,
                     )
             else:
                 add_message("assistant", _strip_option_list(result.answer))
@@ -1213,9 +1209,7 @@ if pending_text:
 elif search_submitted:
     clean_product_text = product_text.strip()
     if not clean_product_text:
-        st.warning(
-            "Primero escribe el producto, que la cesta no se llena sola."
-        )
+        st.warning("Primero escribe el producto, que la cesta no se llena sola.")
     else:
         process_product_search(
             clean_product_text,

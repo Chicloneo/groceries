@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from groceries_backend.api import app
+from groceries_backend import groq
 from groceries_backend.groq import _call_with_retries
 from groceries_backend.shopping.contracts import (
     LLMError,
@@ -101,3 +102,35 @@ def test_analyze_treats_blank_category_as_no_filter(monkeypatch):
     )
 
     assert response.status_code == 200
+
+
+def test_unknown_provider_error_is_retried_before_giving_up(monkeypatch):
+    # Un fallo raro del proveedor puede ser transitorio: antes tumbaba
+    # la petición a la primera («El proveedor de IA no pudo procesar
+    # la petición») sin reintentar.
+    monkeypatch.setenv("LLM_MAX_ATTEMPTS", "3")
+    monkeypatch.setattr(groq.time, "sleep", lambda seconds: None)
+    calls = {"count": 0}
+
+    def flaky():
+        calls["count"] += 1
+        if calls["count"] < 3:
+            raise RuntimeError("fallo raro del proveedor")
+        return "ok"
+
+    assert _call_with_retries(flaky) == "ok"
+    assert calls["count"] == 3
+
+
+def test_connection_error_is_retried(monkeypatch):
+    monkeypatch.setenv("LLM_MAX_ATTEMPTS", "2")
+    monkeypatch.setattr(groq.time, "sleep", lambda seconds: None)
+    calls = {"count": 0}
+
+    def flaky():
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise ConnectionError("sin conexión con el proveedor")
+        return "ok"
+
+    assert _call_with_retries(flaky) == "ok"

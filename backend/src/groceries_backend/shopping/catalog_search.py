@@ -113,11 +113,12 @@ class _ProductQuery:
         # Cada término de búsqueda es una alternativa (el intérprete
         # genera sinónimos tal como los nombraría un supermercado):
         # vale la que mejor encaje, no la suma de todas.
+        pseudo_tokens = set(_tokens(product.pseudo_name)) - _CHEAPEST_WORDS
         alternatives = [
             tokens
             for tokens in (
                 set(_tokens(term)) - _CHEAPEST_WORDS
-                for term in [product.pseudo_name, *product.search_terms]
+                for term in product.search_terms
             )
             if tokens
         ]
@@ -125,10 +126,17 @@ class _ProductQuery:
         # la cobertura mínima: encaja al 100 % con cualquier producto que
         # la contenga (bebé, gato…) aunque las demás alternativas pidan
         # algo concreto («comida perro»). Si hay alternativas con
-        # contexto, las de una palabra sobran; si el usuario pidió una
-        # sola palabra («leche»), se conservan.
+        # contexto, las de una palabra de search_terms sobran.
         if any(len(tokens) >= 2 for tokens in alternatives):
             alternatives = [t for t in alternatives if len(t) >= 2]
+        # Pero el pseudo_name es lo que el usuario pidió y nunca se
+        # descarta, aunque sea una sola palabra («leche»): los
+        # search_terms siempre llevan contexto (el prompt lo exige), así
+        # que sin esta excepción «leche» desaparecía como alternativa y
+        # solo encajaba lo que casara con un sinónimo con contexto
+        # («nata fresca»), dejando una única opción equivocada.
+        if pseudo_tokens and pseudo_tokens not in alternatives:
+            alternatives.insert(0, pseudo_tokens)
         self.alternatives = alternatives
         self.feature_tokens = [
             tokens

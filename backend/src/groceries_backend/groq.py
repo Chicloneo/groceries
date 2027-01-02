@@ -41,10 +41,13 @@ def _structured_chat(
         timeout=20,
     )
     if not response.choices:
-        raise LLMError("Groq devolvió una respuesta sin opciones.")
+        # ValueError (no LLMError) para que _call_with_retries lo trate
+        # como fallo transitorio y reintente: una respuesta vacía del
+        # proveedor no debe tumbar la petición a la primera.
+        raise ValueError("Groq devolvió una respuesta sin opciones.")
     content = response.choices[0].message.content
     if not content:
-        raise LLMError("Groq devolvió una respuesta vacía.")
+        raise ValueError("Groq devolvió una respuesta vacía.")
 
     data = json.loads(content)
     if response_model.__name__ == "_ShoppingRequestPayload":
@@ -128,6 +131,14 @@ def _is_timeout(exc: Exception) -> bool:
     }
 
 
+def _is_connection_error(exc: Exception) -> bool:
+    return isinstance(exc, ConnectionError) or exc.__class__.__name__ in {
+        "APIConnectionError",
+        "ConnectError",
+        "ConnectionError",
+    }
+
+
 def _max_attempts() -> int:
     try:
         attempts = int(os.getenv("LLM_MAX_ATTEMPTS", "3"))
@@ -159,7 +170,11 @@ def _call_with_retries(fn: Callable[[], ResponseT]) -> ResponseT:
                 raise LLMError("Groq rechazó la clave o los permisos.") from exc
             if status == 400:
                 raise LLMError("Groq rechazó la petición enviada.") from exc
-            if status in {429, 500, 502, 503, 504} or _is_timeout(exc):
+            if (
+                status in {408, 425, 429, 500, 502, 503, 504}
+                or _is_timeout(exc)
+                or _is_connection_error(exc)
+            ):
                 last = exc
                 log.warning(
                     "Error temporal de Groq (intento %d/%d): %s",
@@ -170,12 +185,24 @@ def _call_with_retries(fn: Callable[[], ResponseT]) -> ResponseT:
                 if attempt < attempts - 1:
                     time.sleep(2**attempt)
             else:
-                # Cualquier otro fallo del proveedor es un error de IA
-                # (503), no un 500 genérico del API.
-                raise LLMError(
-                    "El proveedor de IA no pudo procesar la petición."
-                ) from exc
+                # Un fallo desconocido del proveedor también puede ser
+                # transitorio: se reintenta igual antes de rendirse, en
+                # vez de tumbar la petición al primer error raro. Si
+                # persiste, acaba como error de IA (503) abajo.
+                last = exc
+                log.warning(
+                    "Error inesperado de Groq (intento %d/%d): %s",
+                    attempt + 1,
+                    attempts,
+                    exc,
+                )
+                if attempt < attempts - 1:
+                    time.sleep(2**attempt)
 
+    if isinstance(last, (ValidationError, ValueError)):
+        raise LLMError(
+            f"Sin respuesta válida después de {attempts} intentos: {last}"
+        ) from last
     raise LLMError(
-        f"Sin respuesta válida después de {attempts} intentos: {last}"
+        "El proveedor de IA no pudo procesar la petición."
     ) from last

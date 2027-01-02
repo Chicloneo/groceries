@@ -157,6 +157,35 @@ def test_zero_matches_falls_back_to_predicted_subcategory():
     )
 
 
+@pytest.mark.integration
+def test_single_word_pseudo_name_is_not_dropped_by_contextual_synonyms():
+    # Regresión: pedir «leche» (pseudo_name de una palabra) con
+    # search_terms con contexto dejaba fuera la alternativa «leche» y
+    # solo encajaba un sinónimo derivado («nata fresca»): una única
+    # opción y equivocada. El pseudo_name nunca se descarta.
+    result = search(
+        _request(
+            _product(
+                original_text="leche",
+                pseudo_name="leche",
+                search_terms=[
+                    "leche",
+                    "leche de vaca",
+                    "nata fresca",
+                    "crema de leche",
+                ],
+            )
+        )
+    )[0]
+
+    assert result["status"] == "options"
+    assert len(result["options"]) >= 3
+    assert all(
+        option["product"]["nombre"].casefold().startswith("leche")
+        for option in result["options"]
+    )
+
+
 def test_empty_interpretation_falls_back_to_raw_text(monkeypatch):
     # Si el modelo devuelve products=[] para una frase comprable, se
     # busca el texto tal cual en vez de «no hay productos concretos».

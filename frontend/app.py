@@ -442,7 +442,7 @@ def show_basket_summary() -> None:
         )
 
 
-@st.cache_data(ttl="1h", show_spinner="Despertando a la API...")
+@st.cache_data(ttl="1h", show_spinner="Wake up Mr. API! 🗣🤖")
 def load_taxonomy() -> dict[str, list[str]]:
     """Cache the catalog filters returned by the backend."""
     return get_taxonomy()
@@ -923,8 +923,16 @@ def handle_selection(text: str) -> None:
                 )
         except ApiGatewayError as error:
             st.session_state.processing_selection = False
-            st.error(f"No pude enviar la selección al backend: {error}")
-            st.stop()
+            # El fallo queda en el historial (un st.error desaparece al
+            # siguiente rerun) y las opciones siguen ahí para reintentar
+            # o elegir con los botones: ni cesta ni cola se pierden.
+            add_message(
+                "assistant",
+                "Ups, el proveedor de IA no pudo procesar tu elección "
+                f"({error}). Tu cesta y las opciones siguen como estaban: "
+                "vuelve a intentarlo o elige con los botones.",
+            )
+            st.rerun()
 
         st.session_state.processing_selection = False
         # Solo se cachean selecciones resueltas: cachear una aclaración
@@ -1070,7 +1078,20 @@ def handle_product_search(text: str, refining: bool = False) -> None:
             else:
                 add_message("assistant", _strip_option_list(result.answer))
         except ApiGatewayError as error:
-            st.error(f"No pude procesar la petición: {error}")
+            # No se toca cesta ni cola: si había un producto pendiente,
+            # sigue pendiente y se puede reintentar tal cual.
+            add_message(
+                "assistant",
+                "Ups, no pude procesar la petición: el proveedor de IA "
+                f"falló ({error}). Tu cesta no se ha perdido"
+                + (
+                    " y el producto que estábamos eligiendo sigue ahí."
+                    if st.session_state.pending_queue
+                    else "."
+                )
+                + " Vuelve a intentarlo en unos segundos.",
+            )
+            st.rerun()
 
 
 def process_product_search(
@@ -1082,10 +1103,9 @@ def process_product_search(
     st.session_state.selected_category = category or None
     st.session_state.selected_subcategory = subcategory or None
     add_message("user", text)
-    st.session_state.pending_options = []
-    st.session_state.pending_queue = []
-    st.session_state.queue_total = 0
-    st.session_state.queue_position = 0
+    # La cola anterior no se vacía aquí: si la búsqueda falla por el
+    # proveedor, el usuario conserva lo que estaba eligiendo. Al
+    # éxito, handle_product_search la sustituye por la nueva.
     handle_product_search(text)
 
 

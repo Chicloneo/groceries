@@ -42,6 +42,9 @@ su catálogo. Por ejemplo, para "pienso para perro":
 Cada alternativa debe conservar el contexto del producto (para quién o de
 qué tipo es): nunca una palabra genérica sola como "comida" o "alimento",
 que encajaría con cualquier cosa del catálogo.
+Las alternativas deben nombrar el mismo producto pedido, no productos
+derivados o relacionados: si piden "leche", no propongas "nata fresca"
+ni "crema de leche"; si piden "huevos", no propongas "tortilla".
 Si la frase nombra algo comprable, aunque sea coloquial, vago o no exista
 con ese nombre en un supermercado ("pienso mascotas perro", "algo para
 fregar"), devuelve siempre al menos un producto: nunca "products": [].

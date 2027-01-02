@@ -77,7 +77,9 @@ def test_build_queue_keeps_product_without_options():
 
     assert queue[0]["options"] == []
     announcement = product_queue.entry_announcement(queue[0], position=1, total=2)
-    assert "Producto 1 de 2: unicornio" in announcement
+    # La cabecera «Producto 1 de 2» vive encima de los botones; el
+    # anuncio no la repite (salía duplicada en el móvil).
+    assert "Producto 1 de 2" not in announcement
     assert "No encontré coincidencias" in announcement
     assert "Saltar este producto" in announcement
 
@@ -153,7 +155,9 @@ def test_adding_current_product_advances_to_the_next_one():
         "option-busqueda-1-producto-0-opcion-1",
         "option-busqueda-1-producto-0-opcion-2",
     ]
-    assert any("Producto 1 de 2: leche" in md.value for md in app.markdown)
+    # La cabecera de progreso sale una sola vez, encima de las opciones.
+    headers = [md.value for md in app.markdown if "Producto 1 de 2: leche" in md.value]
+    assert len(headers) == 1
 
     app.button(key="option-busqueda-1-producto-0-opcion-1").click().run()
     app.button(key="confirm-option").click().run()
@@ -164,7 +168,12 @@ def test_adding_current_product_advances_to_the_next_one():
     pending = app.session_state["pending_options"]
     assert [option["product"]["nombre"] for option in pending] == ["Huevos camperos"]
     messages = [message["content"] for message in app.session_state["messages"]]
-    assert any("Producto 2 de 2: huevos" in message for message in messages)
+    # El avance se anuncia nombrando el producto, sin repetir la
+    # cabecera «Producto 2 de 2» (esa va encima de los botones).
+    assert any("Elige una opción para «huevos»" in message for message in messages)
+    assert not any("Producto 2 de 2" in message for message in messages)
+    headers = [md.value for md in app.markdown if "Producto 2 de 2: huevos" in md.value]
+    assert len(headers) == 1
 
 
 def test_skip_button_advances_without_adding():
@@ -254,3 +263,10 @@ def test_finishing_the_queue_clears_the_state():
     assert app.session_state["queue_total"] == 0
     messages = [message["content"] for message in app.session_state["messages"]]
     assert any("repasado todos los productos" in message for message in messages)
+
+
+def test_announcement_does_not_repeat_the_progress_header():
+    queue = _two_product_queue()
+    announcement = product_queue.entry_announcement(queue[0], position=1, total=2)
+    assert "Producto 1 de 2" not in announcement
+    assert "Elige una opción para «leche»" in announcement

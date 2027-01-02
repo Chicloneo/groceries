@@ -59,14 +59,20 @@ def progress_text(position: int, total: int, label: str) -> str:
 
 
 def entry_announcement(entry: dict, position: int, total: int) -> str:
-    """Mensaje del asistente al llegar a un producto de la cola."""
+    """Mensaje del asistente al llegar a un producto de la cola.
+
+    No repite la cabecera «Producto X de Y: …»: esa se pinta una sola
+    vez encima de los botones, junto a las opciones. El anuncio nombra
+    el producto para que el avance se entienda en el historial.
+    """
     lines = []
-    if total > 1:
-        lines.append(f"**{progress_text(position, total, entry['label'])}**")
     if entry["options"]:
         if entry.get("notice"):
             lines.append(entry["notice"])
-        lines.append("Elige una opción:")
+        if total > 1:
+            lines.append(f"Elige una opción para «{entry['label']}»:")
+        else:
+            lines.append("Elige una opción:")
     else:
         clarification = entry.get("clarification_question")
         if clarification:

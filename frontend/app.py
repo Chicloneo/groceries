@@ -84,10 +84,8 @@ FRONTEND_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = FRONTEND_DIR / "assets"
 LOGO_PATH = ASSETS_DIR / "groceries-ai-logo.svg"
 USER_AVATAR_PATH = ASSETS_DIR / "bobbyboy.png"
-# Avatar del asistente: robot a color como imagen local. Con el emoji
-# 🤖 a secas, algunos dispositivos sin fuente de emojis a color lo
-# pintan como un icono de contorno monocromo.
-ASSISTANT_AVATAR_PATH = ASSETS_DIR / "robot.svg"
+# Avatar del asistente: la cesta de la compra.
+ASSISTANT_AVATAR_PATH = ASSETS_DIR / "bag.png"
 PAGE_ICON_PATH = ASSETS_DIR / "bag.png"
 EXAMPLES = [
     "Aceite de oliva virgen extra Hacendado 1 litro",

@@ -1,16 +1,49 @@
+import importlib
 import re
 from decimal import Decimal
 from pathlib import Path
 
 import streamlit as st
 
+# Streamlit Cloud recarga app.py en el mismo proceso tras un push:
+# los módulos locales ya importados pueden seguir cacheados en su
+# versión anterior, y un símbolo recién añadido tumbaría la app con
+# ImportError. invalidate_caches permite descubrir módulos nuevos
+# (p. ej. product_queue) sin reiniciar el proceso.
+importlib.invalidate_caches()
+
 from basket_format import (
-    basket_distinct_count,
     basket_totals,
     format_basket_list,
     format_basket_pdf,
     format_euros,
 )
+
+try:
+    from basket_format import basket_distinct_count
+except ImportError:
+    # basket_format cacheado de antes de que existiera el símbolo:
+    # recargarlo desde disco y, si ni así aparece (despliegue a
+    # medias), usar la misma cuenta aquí para no tumbar la app.
+    import basket_format as _basket_format
+
+    importlib.reload(_basket_format)
+    basket_distinct_count = getattr(
+        _basket_format, "basket_distinct_count", None
+    )
+    if basket_distinct_count is None:
+
+        def basket_distinct_count(
+            basket: dict[str, int],
+            options_by_id: dict[str, dict],
+        ) -> int:
+            """Productos distintos en la cesta (líneas, no unidades)."""
+            return sum(
+                1
+                for option_id, quantity in basket.items()
+                if quantity > 0 and option_id in options_by_id
+            )
+
 from gateway import (
     ApiGatewayError,
     get_taxonomy,

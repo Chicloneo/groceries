@@ -3,7 +3,11 @@ import re
 
 from ..ai_client import structured_chat as _structured_chat
 from ..groq import _call_with_retries
-from .contracts import ProductSelection, SelectionRequest
+from .contracts import (
+    SELECTION_CLARIFICATION_MESSAGE,
+    ProductSelection,
+    SelectionRequest,
+)
 
 SELECTION_PROMPT = """\
 Interpreta qué opciones eligió el usuario y cuántas unidades comerciales quiere.
@@ -20,9 +24,8 @@ Usa solo option_id que aparezcan en las opciones proporcionadas.
 sale_quantity cuenta unidades comerciales: botellas, cajas, paquetes o unidades.
 Si solo menciona una opción sin cantidad, sale_quantity es 1.
 No inventes precios ni totales.
-Si necesitas aclaración, escribe clarification_question en español, con
-tono cercano y un toque de humor ligero, sin pasarte: una sola pregunta
-breve que diga qué falta por saber.
+Si necesitas aclaración, marca needs_clarification como true y deja
+clarification_question en null: la interfaz muestra un mensaje fijo.
 """
 
 
@@ -126,20 +129,14 @@ def interpretar_seleccion(
         return SelectionRequest(
             selections=[],
             needs_clarification=True,
-            clarification_question=(
-                "Esa elección no me ha cuadrado con las opciones de arriba. "
-                "¿Me dices el número otra vez?"
-            ),
+            clarification_question=SELECTION_CLARIFICATION_MESSAGE,
         )
 
     if not result.selections and not result.needs_clarification:
         return SelectionRequest(
             selections=[],
             needs_clarification=True,
-            clarification_question=(
-                "Esa elección no me ha cuadrado con las opciones de arriba. "
-                "¿Me dices el número otra vez?"
-            ),
+            clarification_question=SELECTION_CLARIFICATION_MESSAGE,
         )
 
     cantidades: dict[str, int] = {}
@@ -154,5 +151,11 @@ def interpretar_seleccion(
             for option_id, cantidad in cantidades.items()
         ],
         needs_clarification=result.needs_clarification,
-        clarification_question=result.clarification_question,
+        # El mensaje de aclaración es fijo: nunca se muestra texto
+        # generado por el modelo.
+        clarification_question=(
+            SELECTION_CLARIFICATION_MESSAGE
+            if result.needs_clarification
+            else None
+        ),
     )

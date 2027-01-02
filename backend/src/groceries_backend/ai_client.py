@@ -35,7 +35,11 @@ def _mock_shopping_request(text: str, response_model: type[ResponseT]) -> Respon
 
 
 def _mock_selection(text: str, response_model: type[ResponseT]) -> ResponseT:
-    from .shopping.contracts import ProductSelection, SelectionRequest
+    from .shopping.contracts import (
+        SELECTION_CLARIFICATION_MESSAGE,
+        ProductSelection,
+        SelectionRequest,
+    )
 
     answer_text = text
     if "Respuesta del usuario:" in text:
@@ -66,7 +70,7 @@ def _mock_selection(text: str, response_model: type[ResponseT]) -> ResponseT:
         return SelectionRequest(
             selections=[],
             needs_clarification=True,
-            clarification_question="¿Cuál te llevas y cuántas unidades?",
+            clarification_question=SELECTION_CLARIFICATION_MESSAGE,
         )
 
     quantity_match = re.search(
@@ -84,7 +88,7 @@ def _mock_selection(text: str, response_model: type[ResponseT]) -> ResponseT:
             return SelectionRequest(
                 selections=[],
                 needs_clarification=True,
-                clarification_question="¿Cuál te llevas y cuántas unidades?",
+                clarification_question=SELECTION_CLARIFICATION_MESSAGE,
             )
         quantity = 1
         position = int(option_match.group(1))
@@ -96,7 +100,7 @@ def _mock_selection(text: str, response_model: type[ResponseT]) -> ResponseT:
         return SelectionRequest(
             selections=[],
             needs_clarification=True,
-            clarification_question="¿Cuál te llevas y cuántas unidades?",
+            clarification_question=SELECTION_CLARIFICATION_MESSAGE,
         )
 
     return SelectionRequest(

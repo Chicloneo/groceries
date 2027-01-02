@@ -87,6 +87,9 @@ USER_AVATAR_PATH = ASSETS_DIR / "bobbyboy.png"
 # Avatar del asistente: la cesta de la compra.
 ASSISTANT_AVATAR_PATH = ASSETS_DIR / "bag.png"
 PAGE_ICON_PATH = ASSETS_DIR / "bag.png"
+# Mensaje fijo cuando la selección por chat no queda clara: nunca se
+# muestra la pregunta que genere el modelo.
+SELECTION_CLARIFICATION_MESSAGE = "Selecciona la opción e indica unidades"
 EXAMPLES = [
     "Aceite de oliva virgen extra Hacendado 1 litro",
     "Pizza carbonara",
@@ -987,11 +990,7 @@ def handle_selection(text: str) -> None:
             # Refinar aplica solo al producto actual; la cola se conserva.
             handle_product_search(f"{pending_search} {text}", refining=True)
             return
-        clarification = (
-            selection.clarification_question
-            or "¿Cuál te llevas y cuántas unidades?"
-        )
-        add_message("assistant", clarification)
+        add_message("assistant", SELECTION_CLARIFICATION_MESSAGE)
         st.stop()
 
     options_by_id = {
@@ -1001,11 +1000,7 @@ def handle_selection(text: str) -> None:
         selected_item.option_id not in options_by_id
         for selected_item in selection.selections
     ):
-        add_message(
-            "assistant",
-            "Esa elección no me ha cuadrado con las opciones de arriba. "
-            "¿Me dices el número otra vez?",
-        )
+        add_message("assistant", SELECTION_CLARIFICATION_MESSAGE)
         st.stop()
     for selected_item in selection.selections:
         option = options_by_id[selected_item.option_id]

@@ -171,6 +171,11 @@ class ProductSelection(BaseModel):
     )
 
 
+# Mensaje fijo de aclaración de selección: lo muestra la interfaz tal
+# cual, sin texto generado por el modelo.
+SELECTION_CLARIFICATION_MESSAGE = "Selecciona la opción e indica unidades"
+
+
 class SelectionRequest(BaseModel):
     selections: list[ProductSelection] = Field(
         description="Opciones elegidas y cantidad comercial de cada una."
@@ -179,7 +184,7 @@ class SelectionRequest(BaseModel):
         description="True si no se entiende qué opción quiere el usuario."
     )
     clarification_question: str | None = Field(
-        description="Pregunta para resolver la ambigüedad; null si no hace falta."
+        description="Mensaje fijo de aclaración si hace falta; null si no."
     )
 
 

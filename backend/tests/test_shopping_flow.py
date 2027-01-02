@@ -157,6 +157,15 @@ def test_zero_matches_falls_back_to_predicted_subcategory():
     )
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Mejora de ranking aplazada por Santiago: bonificar que el nombre "
+        "del producto empiece por lo pedido. Hoy el top 5 de «leche» se "
+        "llena de croissants, galletas y cafés con leche. Al aplicar la "
+        "mejora, este test pasará y strict avisará de retirar la marca."
+    ),
+)
 @pytest.mark.integration
 def test_single_word_pseudo_name_is_not_dropped_by_contextual_synonyms():
     # Regresión: pedir «leche» (pseudo_name de una palabra) con
